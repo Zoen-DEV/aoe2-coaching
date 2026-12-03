@@ -157,15 +157,14 @@ def adaptar(linea: A.Linea, s: Situacion, arbol: arbol_civ.Arbol | None) -> A.Li
 
 def disponible(unidad: str, arbol: arbol_civ.Arbol | None) -> bool:
     """Si la civilización puede producirla. Sin árbol, todas menos las únicas; con árbol,
-    lo que diga (una unidad que no trae, solo si no es única)."""
+    lo que diga (una unidad que no trae, como las regionales de otras, no)."""
     ref = D.UNIDADES[unidad]["ref"]
     unica = unidad in D.CATEGORIAS[CATEGORIA_UNICAS] and unidad not in ("trebuchet", "petard")
     if arbol is None:
         return not unica
     if not ref or ref[0] != "unidad":
         return False  # sin ID no se puede mirar en el árbol (el guerrero xólotl)
-    estado = arbol.disponible(ref[1])
-    return (not unica) if estado is None else estado
+    return bool(arbol.disponible(ref[1]))  # el árbol trae todas las de la civilización
 
 
 def grilla(arbol: arbol_civ.Arbol | None) -> list[str]:

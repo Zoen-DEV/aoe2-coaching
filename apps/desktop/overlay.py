@@ -1771,20 +1771,24 @@ def capturar_match(destino: Path):
 
 def capturar_aldeanos(destino: Path):
     """aldeanos_<caso>.png: la calculadora de aldeanos de la partida, plegada, desplegada y
-    con la grilla abierta (mayas en Feudal, con carretilla y ballestero investigados)."""
+    con el selector abierto en cada pestaña (mayas en Castillos, con carretilla y
+    ballestero investigados)."""
     import aldeanos_overlay as AO
     import aldeanos_partida as AP
     import arbol_civ
     config = C.cargar(Path(os.devnull))
     config["aldeanos"] = {"lineas": [{"u": "archer", "n": 2}, {"u": "skirmisher", "n": 1}, {"u": "villager", "n": 1}]}
+    config["aldeanos_favoritos"] = ["archer", "skirmisher", "eagle scout", "villager", "spearman"]
     calc = AO.Calculadora(config)
     seg = calc.seguimiento
     seg.civ, seg.equipo, seg.arbol = 16, (16, 1), arbol_civ.cargar(16, iconos_juego.juego())
     seg.situacion = lambda: AP.situacion(16, (16, 1), {2: 500, 3: 900}, {213, 100}, 1100)
     for r in AO.todos_los_iconos():
         iconos_juego.icono(r)
-    for nombre, grilla in (("desplegada", False), ("grilla", True)):
-        calc.grilla_abierta = grilla
+    for nombre, selector, vista, categoria in (("desplegada", False, "todas", None),
+                                               ("favoritas", True, "favoritas", None),
+                                               ("todas", True, "todas", 2)):
+        calc.selector, calc.vista, calc.categoria = selector, vista, categoria
         calc.refrescar()
         calc.panel.imagen().save(str(destino / f"aldeanos_{nombre}.png"))
         print(destino / f"aldeanos_{nombre}.png")

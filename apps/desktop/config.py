@@ -43,6 +43,7 @@ DEFECTO = {
     "abrir_panel_al_iniciar": True,
     "aviso_bandeja_visto": False,   # el aviso "sigue en la bandeja" sale una sola vez
     "aldeanos": None,               # calculadora de aldeanos: bonus, ritmos y unidades (aldeanos_ui.py)
+    "aldeanos_favoritos": [],       # unidades favoritas del selector de la partida (aldeanos_overlay.py)
     # Carpetas (None = se buscan solas, ver rutas.py).
     "perfil": None,                 # carpeta del perfil elegida (si hay varias)
     "juego": None,                  # carpeta del juego elegida a mano (si no se encuentra)

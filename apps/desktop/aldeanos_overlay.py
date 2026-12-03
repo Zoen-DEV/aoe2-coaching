@@ -4,8 +4,10 @@ aldeanos_partida.py).
 
 - Plegada: el icono del aldeano y cuántos hacen falta en total.
 - Desplegada: los aldeanos de cada recurso (con su icono del juego), las unidades
-  elegidas con cuántos edificios las producen (− y +) y, debajo, la grilla con las
-  unidades de la civilización para añadir o quitar.
+  elegidas con cuántos edificios las producen (− y +) y, debajo, el selector de
+  unidades: una pestaña de favoritas y otra con todas las de la civilización por
+  categorías plegables (una abierta a la vez), cada una con la grilla de sus iconos.
+  Clic: la elige o la quita; clic derecho: favorita o no (config["aldeanos_favoritos"]).
 - Al pasar el ratón: el detalle (forma de recoger, bonus y mejoras aplicadas).
 
 Las dos ventanas reciben clics sin quitarle el foco al juego. Qué se ve y dónde lo
@@ -20,7 +22,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from PySide6.QtCore import QPoint, QPointF, QRectF, Qt
-from PySide6.QtGui import QColor, QFont, QFontMetricsF, QGuiApplication, QImage, QPainter, QPainterPath, QPen
+from PySide6.QtGui import (QColor, QFont, QFontMetricsF, QGuiApplication, QImage, QPainter, QPainterPath, QPen,
+                           QPolygonF)
 from PySide6.QtWidgets import QToolTip, QWidget
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -30,7 +33,8 @@ import aldeanos_partida as P  # noqa: E402
 import civilizaciones  # noqa: E402
 import iconos_juego  # noqa: E402
 import textos  # noqa: E402
-from estilo import (ACENTO, APAGADO, BANDERAS_CLIC, BORDE, FONDO, SECUNDARIO, TEXTO, color, fuente)  # noqa: E402
+from estilo import (ACENTO, APAGADO, ATENCION, BANDERAS_CLIC, BORDE, FONDO, SECUNDARIO, TEXTO, color,  # noqa: E402
+                    fuente)
 from textos import t  # noqa: E402
 
 MARGEN = 10          # sombra alrededor (como Match Info)
@@ -41,7 +45,10 @@ CABECERA = 22
 RECURSOS = 30
 FILA = 26
 ANADIR = 24
+PESTANAS = 26        # Favoritas | Todas
+CATEGORIA = 24       # cabecera de cada categoría
 CELDA = 26           # cada icono de la grilla (con su hueco)
+SIN_FAVORITAS = 34
 RADIO = 8
 PESTANA_ANCHO, PESTANA_ALTO = 72, 30
 ICONOS_RECURSO = {r: f"icons/resource_{r}_transparent.png" for r in A.RECURSOS}
@@ -127,8 +134,12 @@ class Datos:
     civ: int
     edad: int
     resultado: P.Resultado
-    grilla: list[str]
-    grilla_abierta: bool
+    selector: bool                                  # abierto
+    vista: str = "todas"                            # favoritas o todas
+    categorias: list[tuple[int, list[str]]] = field(default_factory=list)  # (categoría, sus unidades)
+    categoria: int | None = None                    # la desplegada
+    favoritas: list[str] = field(default_factory=list)
+    costes: dict[str, dict[str, int]] = field(default_factory=dict)  # coste de cada unidad visible
     derecha: bool = True
     elegidas: set[str] = field(default_factory=set)
 
@@ -156,6 +167,11 @@ def consejo_linea(linea: A.Linea, valores: dict[str, float]) -> str:
     return "\n".join(partes)
 
 
+def consejo_unidad(u: str, d: Datos) -> str:
+    coste = " · ".join(f"{v} {t('ald_' + r).lower()}" for r, v in d.costes.get(u, {}).items())
+    return "\n".join(x for x in (A.nombre_unidad(u), coste, t("ald_ov_fila")) if x)
+
+
 def consejo_civ(d: Datos) -> str:
     civ = civilizaciones.nombre(d.civ, textos.idioma() == "en") or "?"
     eco = A.nombre_eco(d.resultado.eco)
@@ -164,15 +180,47 @@ def consejo_civ(d: Datos) -> str:
 
 # --- Dibujo ----------------------------------------------------------------------------
 
-def alto(d: Datos) -> int:
-    h = PAD + CABECERA + RECURSOS + 6 + len(d.resultado.lineas) * FILA + ANADIR + PAD
-    if d.grilla_abierta:
-        h += math.ceil(len(d.grilla) / columnas()) * CELDA + 4
-    return h
+def ancho(_d: Datos | None = None) -> int:
+    return ANCHO
 
 
 def columnas() -> int:
     return int((ANCHO - 2 * LADO + 2) // CELDA)
+
+
+def alto_grilla(n: int) -> int:
+    return math.ceil(n / columnas()) * CELDA + 4 if n else 0
+
+
+def visibles(d: Datos) -> list[str]:
+    """Las unidades a la vista en el selector (las favoritas o las de la categoría abierta)."""
+    if not d.selector:
+        return []
+    if d.vista == "favoritas":
+        return list(d.favoritas)
+    return next((us for k, us in d.categorias if k == d.categoria), [])
+
+
+def alto(d: Datos) -> int:
+    h = PAD + CABECERA + RECURSOS + 6 + len(d.resultado.lineas) * FILA + ANADIR + PAD
+    if d.selector:
+        h += 2 + PESTANAS + 4
+        if d.vista == "favoritas":
+            h += alto_grilla(len(d.favoritas)) if d.favoritas else SIN_FAVORITAS
+        else:
+            h += len(d.categorias) * CATEGORIA + alto_grilla(len(visibles(d)))
+    return h
+
+
+def estrella(p: QPainter, cx: float, cy: float, r: float, relleno: QColor | None, borde: QColor):
+    puntos = []
+    for i in range(10):
+        radio = r if i % 2 == 0 else r * 0.45
+        ang = math.radians(-90 + i * 36)
+        puntos.append(QPointF(cx + radio * math.cos(ang), cy + radio * math.sin(ang)))
+    p.setPen(QPen(borde, 1.1, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+    p.setBrush(relleno if relleno is not None else Qt.BrushStyle.NoBrush)
+    p.drawPolygon(QPolygonF(puntos))
 
 
 class PintorAldeanos:
@@ -184,6 +232,7 @@ class PintorAldeanos:
         self.d = d
         self.encima = encima
         self.acciones: list[tuple[QRectF, tuple]] = []
+        self.secundarias: list[tuple[QRectF, tuple]] = []  # clic derecho
         self.consejos: list[tuple[QRectF, str]] = []
 
     def _sobre(self, r: QRectF) -> bool:
@@ -216,8 +265,8 @@ class PintorAldeanos:
             self._fila(w, y, linea, valores)
             y += FILA
         y = self._anadir(w, y)
-        if d.grilla_abierta:
-            self._grilla(w, y + 2)
+        if d.selector:
+            self._selector(w, y + 2)
 
     def _cabecera(self, w: float, y: float) -> float:
         p, d = self.p, self.d
@@ -292,17 +341,68 @@ class PintorAldeanos:
         p.setPen(QPen(c, 1.5, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
         cx, cy = LADO + 6, y + ANADIR / 2
         p.drawLine(QPointF(cx - 4, cy), QPointF(cx + 4, cy))
-        if not d.grilla_abierta:
+        if not d.selector:
             p.drawLine(QPointF(cx, cy - 4), QPointF(cx, cy + 4))
         texto(p, QRectF(LADO + 18, y, 140, ANADIR), t("ald_ov_unidades"), fuente(8.5, QFont.Weight.DemiBold), c)
-        self.acciones.append((zona, ("grilla",)))
+        self.acciones.append((zona, ("selector",)))
         return y + ANADIR
 
-    def _grilla(self, w: float, y: float):
+    def _selector(self, w: float, y: float):
+        p, d = self.p, self.d
+        # Pestañas: Favoritas | Todas.
+        mitad = (w - 2 * LADO) / 2
+        for k, (vista, nombre) in enumerate((("favoritas", t("ald_ov_favoritas")), ("todas", t("ald_ov_todas")))):
+            zona = QRectF(LADO + k * mitad, y, mitad, PESTANAS)
+            activa = d.vista == vista
+            sobre = self._sobre(zona)
+            c = TEXTO if activa or sobre else APAGADO
+            f = fuente(8.5, QFont.Weight.Bold if activa else QFont.Weight.DemiBold)
+            fm = QFontMetricsF(f)
+            w_txt = fm.horizontalAdvance(nombre)
+            x = zona.center().x() - w_txt / 2
+            if vista == "favoritas":
+                x += 7
+                estrella(p, x - 9, zona.center().y(), 5, ATENCION if activa else None, ATENCION if activa else c)
+            texto(p, QRectF(x, y, w_txt + 2, PESTANAS), nombre, f, c)
+            p.fillRect(QRectF(zona.x(), y + PESTANAS - 2, zona.width(), 2 if activa else 1),
+                       ACENTO if activa else color(BORDE, 110))
+            self.acciones.append((zona, ("vista", vista)))
+        y += PESTANAS + 4
+        if d.vista == "favoritas":
+            if not d.favoritas:
+                texto(p, QRectF(LADO, y, w - 2 * LADO, SIN_FAVORITAS), t("ald_ov_sin_favoritas"),
+                      fuente(8, QFont.Weight.Medium), APAGADO, CEN)
+            self._grilla(w, y, d.favoritas)
+            return
+        for k, unidades in d.categorias:
+            zona = QRectF(LADO - 4, y, w - 2 * LADO + 8, CATEGORIA)
+            abierta = k == d.categoria
+            sobre = self._sobre(zona)
+            if sobre:
+                p.setPen(Qt.PenStyle.NoPen)
+                p.setBrush(color(TEXTO, 12))
+                p.drawRoundedRect(zona, 4, 4)
+            f = fuente(7.5, QFont.Weight.Bold, 1.2)
+            w_nombre = texto(p, QRectF(LADO, y, w - 2 * LADO - 40, CATEGORIA), A.nombre_categoria(k).upper(), f,
+                             TEXTO if abierta or sobre else SECUNDARIO)
+            elegidas = sum(1 for u in unidades if u in d.elegidas)
+            if elegidas:
+                texto(p, QRectF(LADO + w_nombre + 6, y, 30, CATEGORIA), str(elegidas), fuente(7.5, QFont.Weight.Bold),
+                      ACENTO)
+            chevron(p, w - LADO - 5, y + CATEGORIA / 2, "abajo" if abierta else "derecha",
+                    TEXTO if sobre else APAGADO, 3)
+            self.acciones.append((zona, ("categoria", k)))
+            y += CATEGORIA
+            if abierta:
+                y = self._grilla(w, y, unidades)
+
+    def _grilla(self, w: float, y: float, unidades: list[str]) -> float:
+        """Los iconos de esas unidades en grilla; la favorita lleva una estrella en la esquina."""
         p, d = self.p, self.d
         cols = columnas()
         x0 = LADO + ((w - 2 * LADO) - cols * CELDA + 2) / 2
-        for i, u in enumerate(d.grilla):
+        y += 2
+        for i, u in enumerate(unidades):
             fila, col = divmod(i, cols)
             r = QRectF(x0 + col * CELDA, y + fila * CELDA, CELDA - 2, CELDA - 2)
             elegida = u in d.elegidas
@@ -316,8 +416,12 @@ class PintorAldeanos:
                 p.setOpacity(0.82)
             icono(p, r.adjusted(2, 2, -2, -2), A.ruta_icono(u))
             p.restore()
+            if u in d.favoritas and d.vista != "favoritas":
+                estrella(p, r.left() + 4, r.top() + 4, 4, ATENCION, color(FONDO, 255))
             self.acciones.append((r, ("alternar", u)))
-            self.consejos.append((r, A.nombre_unidad(u)))
+            self.secundarias.append((r, ("favorita", u)))
+            self.consejos.append((r, consejo_unidad(u, d)))
+        return y + alto_grilla(len(unidades)) - 2
 
 
 def pintar_pestana(p: QPainter, total: int | None, derecha: bool, encima: bool):
@@ -392,6 +496,7 @@ class PanelAldeanos(_Ventana):
         super().__init__(al_pulsar)
         self.datos: Datos | None = None
         self.acciones: list[tuple[QRectF, tuple]] = []
+        self.secundarias: list[tuple[QRectF, tuple]] = []
         self.consejos: list[tuple[QRectF, str]] = []
         self.raton: QPointF | None = None
         self.setWindowTitle("AoE2C Aldeanos")
@@ -400,7 +505,7 @@ class PanelAldeanos(_Ventana):
         if datos == self.datos:
             return
         self.datos = datos
-        tam = (ANCHO + 2 * MARGEN, alto(datos) + 2 * MARGEN)
+        tam = (ancho(datos) + 2 * MARGEN, alto(datos) + 2 * MARGEN)
         if (self.width(), self.height()) != tam:
             self.resize(*tam)
         self.update()
@@ -426,10 +531,10 @@ class PanelAldeanos(_Ventana):
         self.update()
 
     def mousePressEvent(self, e):
-        if e.button() == Qt.MouseButton.LeftButton:
-            accion = self._zona(QPointF(e.position()), self.acciones)
-            if accion:
-                self.al_pulsar(accion)
+        zonas = {Qt.MouseButton.LeftButton: self.acciones, Qt.MouseButton.RightButton: self.secundarias}.get(e.button())
+        accion = self._zona(QPointF(e.position()), zonas) if zonas is not None else None
+        if accion:
+            self.al_pulsar(accion)
 
     def pintar(self, p: QPainter):
         if self.datos is None:
@@ -437,12 +542,12 @@ class PanelAldeanos(_Ventana):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
         p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-        h = alto(self.datos)
-        sombra(p, QRectF(MARGEN, MARGEN, ANCHO, h))
+        h, w = alto(self.datos), ancho(self.datos)
+        sombra(p, QRectF(MARGEN, MARGEN, w, h))
         p.translate(MARGEN, MARGEN)
         pintor = PintorAldeanos(p, self.datos, self.raton)
-        pintor.dibujar(ANCHO, h)
-        self.acciones, self.consejos = pintor.acciones, pintor.consejos
+        pintor.dibujar(w, h)
+        self.acciones, self.secundarias, self.consejos = pintor.acciones, pintor.secundarias, pintor.consejos
 
     def paintEvent(self, _):
         p = QPainter(self)
@@ -452,7 +557,7 @@ class PanelAldeanos(_Ventana):
     def imagen(self) -> QImage:
         """El panel en una imagen (capturas y pruebas), sin abrir ninguna ventana."""
         h = alto(self.datos) if self.datos else 10
-        img = QImage(ANCHO + 2 * MARGEN, h + 2 * MARGEN, QImage.Format.Format_ARGB32_Premultiplied)
+        img = QImage(ancho(self.datos) + 2 * MARGEN, h + 2 * MARGEN, QImage.Format.Format_ARGB32_Premultiplied)
         img.fill(Qt.GlobalColor.transparent)
         p = QPainter(img)
         self.pintar(p)
@@ -480,7 +585,9 @@ class Calculadora:
         self.guardar = guardar
         self.seguimiento = P.Seguimiento(juego=juego)
         self.abierta = False
-        self.grilla_abierta = False
+        self.selector = False
+        self.vista = "todas"
+        self.categoria: int | None = None
         self.pestana = PestanaAldeanos(self.pulsar)
         self.panel = PanelAldeanos(self.pulsar)
         self._iconos_pedidos = False
@@ -491,7 +598,8 @@ class Calculadora:
         self.seguimiento.seguir(ruta, cabecera, partida, perfil)
         if self.seguimiento.nueva:
             self.seguimiento.nueva = False
-            self.abierta = self.grilla_abierta = False  # cada partida empieza plegada
+            self.abierta = self.selector = False  # cada partida empieza plegada
+            self.categoria = None
         self.pedir_iconos()
         self.refrescar()
 
@@ -507,16 +615,33 @@ class Calculadora:
             self._iconos_listos = True
         P.en_hilo(trabajo)
 
+    def favoritas(self) -> list[str]:
+        guardadas = self.config.get("aldeanos_favoritos")
+        return [u for u in guardadas if u in D.UNIDADES] if isinstance(guardadas, list) else []
+
     def datos(self) -> Datos:
         s = self.seguimiento.situacion()
         arbol = self.seguimiento.arbol
         lineas = P.lineas_de(self.config)
         resultado = P.calcular(lineas, s, arbol, P.elegidos_de(self.config))
-        grilla = P.grilla(arbol)
-        # Las elegidas siempre en la grilla (para poder quitarlas), aunque la civilización no las tenga.
-        grilla += [l.unidad for l in lineas if l.unidad not in grilla]
-        return Datos(s.civ, s.edad, resultado, grilla, self.grilla_abierta or not lineas, self.derecha,
-                     {l.unidad for l in lineas})
+        elegidas = {l.unidad for l in lineas}
+        selector = self.selector or not lineas
+        if not selector:
+            return Datos(s.civ, s.edad, resultado, False, derecha=self.derecha, elegidas=elegidas)
+        # Las de la civilización; las elegidas, siempre (para poder quitarlas), aunque no las tenga.
+        categorias = []
+        for k, cat in enumerate(D.CATEGORIAS):
+            if k == P.CATEGORIA_EDIFICIOS:
+                continue
+            unidades = [u for u in cat if P.disponible(u, arbol) or u in elegidas]
+            if unidades:
+                categorias.append((k, unidades))
+        favoritas = [u for u in self.favoritas() if P.disponible(u, arbol) or u in elegidas]
+        d = Datos(s.civ, s.edad, resultado, True, self.vista, categorias, self.categoria, favoritas,
+                  derecha=self.derecha, elegidas=elegidas)
+        d.costes = {u: {r: int(v) for r, v in A.coste_y_tiempo(P.adaptar(A.Linea(u), s, arbol))[0].items() if v}
+                    for u in visibles(d)}
+        return d
 
     @property
     def derecha(self) -> bool:
@@ -537,8 +662,19 @@ class Calculadora:
             self.abierta = True
         elif tipo == "plegar":
             self.abierta = False
-        elif tipo == "grilla":
-            self.grilla_abierta = not self.grilla_abierta
+        elif tipo == "selector":
+            self.selector = not self.selector
+            if self.selector:  # se abre en las favoritas, si hay
+                self.vista = "favoritas" if self.favoritas() else "todas"
+        elif tipo == "vista":
+            self.vista = accion[1]
+        elif tipo == "categoria":  # una abierta a la vez
+            self.categoria = None if self.categoria == accion[1] else accion[1]
+        elif tipo == "favorita":
+            favoritas = self.favoritas()
+            u = accion[1]
+            self.config["aldeanos_favoritos"] = [f for f in favoritas if f != u] if u in favoritas else favoritas + [u]
+            self.guardar()
         elif tipo in ("mas", "menos"):
             P.cambiar_cantidad(self.config, accion[1], 1 if tipo == "mas" else -1)
             self.guardar()
