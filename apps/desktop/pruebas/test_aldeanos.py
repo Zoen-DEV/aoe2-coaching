@@ -42,6 +42,8 @@ def test_datos():
     comprobar(all(u in D.UNIDADES for cat in D.CATEGORIAS for u in cat), "cada unidad de una categoría tiene datos")
     comprobar(all(any(c == f for c, _, _ in D.RITMOS) for f in A.RITMO_DEFECTO.values()),
               "las formas de recoger por defecto existen")
+    comprobar([c[0] for c in D.CATEGORIAS] == A.PRIMERA_DE_CATEGORIA,
+              "las categorías son las de siempre (sus nombres en aldeanos.py)")
     textos.poner_idioma("es")
     sin_traducir = [u for u in D.UNIDADES if not D.UNIDADES[u]["ref"] and A.nombre_unidad(u) == u.title()]
     comprobar(not sin_traducir, f"todas las unidades tienen nombre en español (faltan: {sin_traducir})")
@@ -93,13 +95,14 @@ def test_pagina():
     import aldeanos_ui as U
     config, guardados = {"aldeanos": None}, []
     p = U.ContenidoAldeanos(config, lambda: guardados.append(1))
+    comprobar(len(p.casillas) == len(D.UNIDADES), f"la grilla tiene las {len(D.UNIDADES)} unidades y edificios")
     comprobar(not p.lineas and not p.vacio.isHidden(), "sin unidades, aviso de lista vacía")
-    p.buscar.setText("arquero")
-    p._elegido(p.buscar.text())
-    comprobar([l.unidad for l in p.lineas] == ["archer"] and p.buscar.text() == "", "el buscador añade la unidad")
+    p.casillas["archer"].click()
+    comprobar([l.unidad for l in p.lineas] == ["archer"] and p.casillas["archer"].isChecked(),
+              "un clic en la grilla elige la unidad")
+    comprobar("archer" in p.filas and p.vacio.isHidden(), "y sale en la columna de la derecha")
     comprobar(p.totales.total.text() == "5", f"arquero: 2 leñadores + 3 mineros ({p.totales.total.text()})")
-    fila = p.filas[0]
-    fila._sumar(1)
+    p.filas["archer"]._sumar(1)
     comprobar(p.totales.total.text() == "9" and config["aldeanos"]["lineas"][0]["n"] == 2,
               "dos galerías: 3 + 6 y se guarda")
     p.combos_ritmo["wood"].setCurrentIndex(p.combos_ritmo["wood"].findData("lumberjack"))
@@ -107,10 +110,18 @@ def test_pagina():
     p.combo_eco.setCurrentIndex(p.combo_eco.findData("Celts (Lumberjacks)"))
     comprobar("Celtas" in p.combo_eco.currentText(), "bonus económico celta")
     otra = U.ContenidoAldeanos(config)
-    comprobar(otra.lineas == p.lineas and otra.eco == "Celts (Lumberjacks)" and otra.elegidos == p.elegidos,
-              "al volver a abrir el panel sigue igual")
-    p.quitar(fila)
-    comprobar(not p.lineas and p.totales.total.text() == "0", "quitar la unidad")
+    comprobar(otra.lineas == p.lineas and otra.eco == "Celts (Lumberjacks)" and otra.elegidos == p.elegidos
+              and otra.casillas["archer"].isChecked(), "al volver a abrir el panel sigue igual")
+    p.buscar.setText("arquero")
+    comprobar(not p.casillas["archer"].isHidden() and p.casillas["knight"].isHidden(), "el buscador filtra la grilla")
+    p.buscar.clear()
+    comprobar(not p.casillas["knight"].isHidden(), "y al borrarlo se ve todo")
+    p.casillas["archer"].click()
+    comprobar(not p.lineas and not p.casillas["archer"].isChecked() and p.totales.total.text() == "0",
+              "otro clic la quita")
+    p.casillas["knight"].click()
+    p.filas["knight"].findChildren(U.QPushButton)[0].click()  # ✕
+    comprobar(not p.lineas and not p.casillas["knight"].isChecked(), "la ✕ de la columna también")
     app.processEvents()
 
 

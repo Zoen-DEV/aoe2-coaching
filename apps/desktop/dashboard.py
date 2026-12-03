@@ -1651,7 +1651,7 @@ class PaginaAldeanos(Pagina):
     """Calculadora de aldeanos (aldeanos_ui.py)."""
 
     def __init__(self, panel: Panel):
-        super().__init__(panel)
+        super().__init__(panel, desplazar=False)  # la grilla y la lista se desplazan solas
         self.contenido = ContenidoAldeanos(panel.config, panel.guardar_config)
         self.capa.addWidget(self.contenido, 1)
 

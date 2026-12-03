@@ -200,7 +200,7 @@ _RITMOS_NOMBRE = {
     "gold from fishing ship deep": ("Oro del pesquero en alta mar", "Gold from Fishing Ship · deep"),
     "gold from fish trap": ("Oro de la trampa para peces", "Gold from Fish Trap"),
     "stone miner": ("Minero de piedra", "Stone Miner"),
-    "stone mining": ("Explotación de canteras", "Stone Mining"),
+    "stone mining": ("Canteras", "Stone Mining"),
     "stone shaft mining": ("Pozo de cantera", "Stone Shaft Mining"),
     "feitoria stone": ("Factoría", "Feitoria"),
 }
@@ -315,11 +315,72 @@ def categorias() -> list[list[str]]:
     return D.CATEGORIAS
 
 
+# Nombre de cada categoría de la página, en su orden (la prueba comprueba que siguen
+# siendo las mismas: la primera unidad de cada una).
+_CATEGORIAS_NOMBRE = [("Economía", "Economy"), ("Infantería", "Infantry"), ("Arqueros", "Archers"),
+                      ("Caballería", "Cavalry"), ("Monasterio", "Monastery"), ("Asedio", "Siege"),
+                      ("Unidades únicas", "Unique units"), ("Barcos", "Ships"), ("Edificios", "Buildings")]
+PRIMERA_DE_CATEGORIA = ["villager", "militia", "archer", "scout cavalry", "monk", "battering ram", "trebuchet",
+                        "fire galley", "house"]
+
+
+def nombre_categoria(k: int) -> str:
+    return _CATEGORIAS_NOMBRE[k][_en()] if k < len(_CATEGORIAS_NOMBRE) else ""
+
+
+# --- Iconos (rutas de widgetui/textures/ingame, ver iconos_juego.py) ----------
+
+# Edificios por ID (nombres_juego.py no trae sus iconos).
+_ICONOS_EDIFICIOS = {
+    12: "buildings/002_barracks_1.DDS", 50: "buildings/035_farm.DDS", 70: "buildings/034_house.DDS",
+    72: "buildings/030_palisade.DDS", 79: "buildings/025_tower.DDS", 82: "buildings/007_castle.DDS",
+    101: "buildings/023_stable_1.DDS", 117: "buildings/031_stone_wall.DDS", 236: "buildings/042_bombard_tower.DDS",
+    487: "buildings/036_gate.DDS", 792: "buildings/044_palisade_gate.DDS", 1021: "buildings/053_feitoria.DDS",
+    1251: "buildings/055_krepost.DDS", 1665: "buildings/084_donjon.DDS", 1754: "buildings/087_caravanserai.dds",
+    1806: "buildings/088_fortified_church.dds", 1889: "buildings/096_pasture.dds",
+}
+_TEC, _UNI = nombres_juego.ICONOS_TECNOLOGIAS, nombres_juego.ICONOS_UNIDADES
+# Forma de recoger: la primera regla cuyo texto aparece en su clave (la mejora más
+# concreta primero; si no hay mejora, el edificio donde se recoge o se deja).
+_ICONOS_RITMO = [
+    ("gillnets", _TEC.get(65)), ("fishing lines", _TEC.get(906)), ("hand cart", _TEC.get(249)),
+    ("wheelbarrow", _TEC.get(213)), ("heavy plow", _TEC.get(13)), ("two-man saw", _TEC.get(221)),
+    ("bow saw", _TEC.get(203)), ("double-bit axe", _TEC.get(202)), ("gold shaft", _TEC.get(182)),
+    ("gold mining", _TEC.get(55)), ("stone shaft", _TEC.get(279)), ("stone mining", _TEC.get(278)),
+    ("feitoria", _ICONOS_EDIFICIOS[1021]), ("fish trap", "buildings/041_fish_trap.DDS"),
+    ("fishing ship", _UNI.get(13)), ("trade cart", _UNI.get(128)), ("relic", _UNI.get(125)),
+    ("herder", _ICONOS_EDIFICIOS[1889]), ("pasture", _ICONOS_EDIFICIOS[1889]), ("farmer", _ICONOS_EDIFICIOS[50]),
+    ("lumberjack", "buildings/040_lumber_camp.DDS"), ("stone", "buildings/039_mining_camp.DDS"),
+    ("miner", "buildings/039_mining_camp.DDS"), ("hunter", "buildings/019_mill_1.DDS"),
+    ("shepherd", "buildings/019_mill_1.DDS"), ("forager", "buildings/019_mill_1.DDS"),
+    ("berries", "buildings/019_mill_1.DDS"), ("", _UNI.get(83)),  # pesca a pie y ostras: el aldeano
+]
+
+
+def _ruta_ref(ref) -> str | None:
+    if not ref:
+        return None
+    tipo, id_ = ref
+    return {"unidad": _UNI, "tecnologia": _TEC, "edificio": _ICONOS_EDIFICIOS}[tipo].get(id_)
+
+
 def ruta_icono(clave: str) -> str | None:
-    """Ruta del icono en el juego (iconos_juego.py), si tiene."""
-    ref = D.UNIDADES[clave]["ref"]
-    if ref and ref[0] == "unidad":
-        return nombres_juego.ICONOS_UNIDADES.get(ref[1])
-    if ref and ref[0] == "edificio":
-        return getattr(nombres_juego, "ICONOS_EDIFICIOS", {}).get(ref[1])
-    return None
+    """Icono de una unidad o edificio de la lista, si tiene."""
+    return _ruta_ref(D.UNIDADES[clave]["ref"])
+
+
+def icono_ritmo(clave: str) -> str | None:
+    return next((ruta for texto, ruta in _ICONOS_RITMO if texto in clave), None)
+
+
+def icono_mejora(m: dict) -> str | None:
+    return _ruta_ref(m.get("ref"))
+
+
+def todos_los_iconos() -> set[str]:
+    """Los iconos que puede pintar la página (para leerlos de una vez)."""
+    rutas = {icono_ritmo(c) for c, _r, _v in D.RITMOS}
+    for clave, datos in D.UNIDADES.items():
+        rutas.add(ruta_icono(clave))
+        rutas |= {icono_mejora(m) for m in datos["mejoras"]}
+    return rutas - {None}
