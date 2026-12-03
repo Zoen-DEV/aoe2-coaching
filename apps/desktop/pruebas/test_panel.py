@@ -275,12 +275,13 @@ def test_textos():
     es, en = textos.TEXTOS["es"], textos.TEXTOS["en"]
     comprobar(set(es) == set(en), f"mismas claves en los dos idiomas (faltan en inglés: {sorted(set(es) - set(en))})")
     usadas = set()
-    for archivo in ("dashboard.py", "overlay.py", "historial.py", "historial_ui.py"):
+    for archivo in ("dashboard.py", "overlay.py", "historial.py", "historial_ui.py", "aldeanos_ui.py"):
         codigo = (OVERLAY / archivo).read_text(encoding="utf-8")
         usadas |= set(re.findall(r'\bt[x]?\("([a-z0-9_]+)"', codigo))
     # Claves que se arman con f-strings.
     from dashboard import PAGINAS, PROXIMAS
     usadas |= {f"pagina_{p}" for p in PAGINAS}
+    usadas |= {f"ald_{r}" for r in ("food", "wood", "gold", "stone")}
     usadas |= {f"proxima_{i}" for i, _ in PROXIMAS} | {f"proxima_{i}_desc" for i, _ in PROXIMAS}
     usadas |= {f"nivel_{n}" for n in ("facil", "media", "dificil")} | {f"como_{n}" for n in (1, 2, 3)}
     usadas |= {f"mapa_{e}" for e in ("instalado", "desactualizado", "no_instalado", "sin_juego", "necesita_app")}

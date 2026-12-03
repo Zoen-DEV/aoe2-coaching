@@ -54,6 +54,7 @@ from estilo import P_TEXTO as TEXTO
 from estilo import cargar_fuentes, color, fuente, titulo
 from historial import (Historial, nombre_hito, pasos_hechos, principal, reloj, resumen_hito, valor_principal,
                        vista_de_guia)
+from aldeanos_ui import ContenidoAldeanos
 from clasificatorias import perfil_de_config
 from historial_ui import ContenidoHistorial, InfoPunto, desfase, fecha_corta, junto_a, mapa_corto
 from textos import de, t
@@ -66,7 +67,7 @@ ICONO_GUIA = {"fast_castle": "FC", "scouts": "SC", "arqueros": "AR", "drush_fc":
               "aguilas": "AG"}
 ICONO_MOD = {"icono-ovejas": "OV"}
 PROXIMAS: list[tuple[str, str]] = []  # (id, monograma) de guías anunciadas; textos proxima_<id> y proxima_<id>_desc
-PAGINAS = ["inicio", "historial", "guias", "mapas", "mods", "ajustes"]
+PAGINAS = ["inicio", "historial", "guias", "aldeanos", "mapas", "mods", "ajustes"]
 ROMANOS = ["I", "II", "III", "IV", "V"]
 
 
@@ -278,6 +279,12 @@ def dibujar_icono(p: QPainter, nombre: str, r: QRectF, c: QColor):
             p.drawLine(QPointF(x + 7, yy), QPointF(x + 8.5, yy + 1.5))
             p.drawLine(QPointF(x + 8.5, yy + 1.5), QPointF(x + 10.5, yy - 1))
             p.drawLine(QPointF(x + 12.5, yy), QPointF(x + w - 6, yy))
+    elif nombre == "aldeanos":  # aldeano: cabeza y hombros
+        p.drawEllipse(QPointF(x + w / 2, y + h * 0.3), w * 0.19, w * 0.19)
+        cuerpo = QPainterPath()
+        cuerpo.moveTo(x + 3, y + h - 2)
+        cuerpo.cubicTo(x + 3, y + h * 0.58, x + w - 3, y + h * 0.58, x + w - 3, y + h - 2)
+        p.drawPath(cuerpo)
     elif nombre == "mapas":
         pts = [QPointF(x + 2, y + 4), QPointF(x + w / 3, y + 2), QPointF(x + 2 * w / 3, y + 4),
                QPointF(x + w - 2, y + 2), QPointF(x + w - 2, y + h - 4), QPointF(x + 2 * w / 3, y + h - 2),
@@ -709,10 +716,11 @@ class Panel(QWidget):
         self.p_inicio = PaginaInicio(self)
         self.p_historial = PaginaHistorial(self)
         self.p_guias = PaginaGuias(self)
+        self.p_aldeanos = PaginaAldeanos(self)
         self.p_mapas = PaginaMapas(self)
         self.p_mods = PaginaMods(self)
         self.p_ajustes = PaginaAjustes(self)
-        for pag in (self.p_inicio, self.p_historial, self.p_guias, self.p_mapas, self.p_mods, self.p_ajustes):
+        for pag in (self.p_inicio, self.p_historial, self.p_guias, self.p_aldeanos, self.p_mapas, self.p_mods, self.p_ajustes):
             self.paginas.addWidget(pag)
         dc.addWidget(self.paginas, 1)
         self.capa.addWidget(derecha, 1)
@@ -776,7 +784,7 @@ class Panel(QWidget):
         self.pagina = nombre
         self.botones_lateral[nombre].setChecked(True)
         pag = {"inicio": self.p_inicio, "historial": self.p_historial, "guias": self.p_guias,
-               "mapas": self.p_mapas, "mods": self.p_mods, "ajustes": self.p_ajustes}[nombre]
+               "aldeanos": self.p_aldeanos, "mapas": self.p_mapas, "mods": self.p_mods, "ajustes": self.p_ajustes}[nombre]
         self.paginas.setCurrentWidget(pag)
         self.titulo.setText(t(f"pagina_{nombre}"))
         pag.refrescar()
@@ -1637,6 +1645,15 @@ class TarjetaMapa(QFrame):
         error = self.panel.instalador.exportar_mapa(self.em.mapa, Path(carpeta))
         self.panel.avisar(t("mapa_error", error=error) if error else t("mapa_guardado", carpeta=carpeta),
                           MAL if error else BIEN)
+
+
+class PaginaAldeanos(Pagina):
+    """Calculadora de aldeanos (aldeanos_ui.py)."""
+
+    def __init__(self, panel: Panel):
+        super().__init__(panel)
+        self.contenido = ContenidoAldeanos(panel.config, panel.guardar_config)
+        self.capa.addWidget(self.contenido, 1)
 
 
 class PaginaMapas(Pagina):

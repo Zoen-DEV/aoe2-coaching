@@ -22,6 +22,7 @@ content/
   catalogo.py     arma el catálogo (paquetes + catalogo.json) en build/catalogo
   guias/          build.py + build orders (.json) -> script .xs y manifiesto del overlay
                   tierlist.json (ajustes de la tierlist) y tecnologias.json (datos del juego, de tecnologias.py)
+  aldeanos/       extraer.py: datos de la calculadora de aldeanos (de la de Survivalist) -> apps/desktop/aldeanos_datos.py
   mapas/          mapas.json: recetas de los mapas [AoE2C]
   mods/
     icono-ovejas/ build.py + info.json -> sprites .sld con el icono; catalogo.json: su ficha
@@ -52,6 +53,12 @@ Armar las guías, los mapas y el mod de AoE2C (sin `--install` no toca el juego)
 
 ```bash
 py content/guias/build.py
+```
+
+Volver a sacar los datos de la calculadora de aldeanos de la página de Survivalist (cuando se actualice; el resultado, `apps/desktop/aldeanos_datos.py`, se sube a git):
+
+```bash
+py content/aldeanos/extraer.py
 ```
 
 Volver a sacar del juego las tecnologías y civilizaciones de la tierlist y los nombres de unidades, edificios y tecnologías del build order de las ranked (con una civilización nueva o al añadir una tecnología a su catálogo; el resultado, `content/guias/tecnologias.json`, `apps/desktop/civilizaciones.py` y `apps/desktop/nombres_juego.py`, se sube a git):
