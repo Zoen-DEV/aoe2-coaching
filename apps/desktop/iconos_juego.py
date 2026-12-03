@@ -1,7 +1,7 @@
 """Iconos de tecnologías y unidades, leídos del juego instalado (no van con la app).
 
 Están en widgetui/textures/ingame como .dds de 256x256 (RGBA sin comprimir, DXT1 o
-DXT5); qué icono va con cada ID lo dice nombres_juego.py (ICONOS_TECNOLOGIAS e
+DXT5; los de los recursos, como .png); qué icono va con cada ID lo dice nombres_juego.py (ICONOS_TECNOLOGIAS e
 ICONOS_UNIDADES). Qt no lee .dds: aquí se leen a mano y se reducen a TAM píxeles. Los
 comprimidos se reducen bloque a bloque (cada bloque de 4x4 es un píxel con la media de
 sus 16), así no hace falta descomprimirlos enteros. Se guardan en memoria y en
@@ -83,7 +83,8 @@ def _cargar(ruta: str) -> QImage | None:
     if base is None:
         return None
     try:
-        img = leer_dds((base / CARPETA / ruta).read_bytes())
+        datos = (base / CARPETA / ruta).read_bytes()
+        img = leer_png(datos) if ruta.lower().endswith(".png") else leer_dds(datos)
     except (OSError, ValueError, struct.error):
         return None
     try:
@@ -94,7 +95,16 @@ def _cargar(ruta: str) -> QImage | None:
     return img
 
 
-# --- .dds ---------------------------------------------------------------------
+# --- .png y .dds --------------------------------------------------------------
+
+def leer_png(d: bytes, tam: int = TAM) -> QImage:
+    """Los pocos iconos que el juego trae en .png (los de los recursos)."""
+    img = QImage.fromData(d, "PNG")
+    if img.isNull():
+        raise ValueError("no es un .png")
+    return img.scaled(tam, tam, Qt.AspectRatioMode.KeepAspectRatio,
+                      Qt.TransformationMode.SmoothTransformation).convertToFormat(QImage.Format.Format_ARGB32)
+
 
 def leer_dds(d: bytes, tam: int = TAM) -> QImage:
     if d[:4] != b"DDS ":

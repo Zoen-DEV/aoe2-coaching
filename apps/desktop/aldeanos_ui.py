@@ -626,7 +626,28 @@ class ContenidoAldeanos(QWidget):
 
     def showEvent(self, e):
         super().showEvent(e)
+        self.sincronizar()
         self._pedir_iconos()
+
+    def sincronizar(self):
+        """Las unidades que se cambiaron en la partida (aldeanos_overlay.py) también
+        están en config["aldeanos"]: al volver a la página, se ponen las de allí."""
+        estado = self.config.get("aldeanos") if isinstance(self.config.get("aldeanos"), dict) else {}
+        guardadas = []
+        for d in estado.get("lineas", []) or []:
+            if (l := A.Linea.de_config(d)) and all(o.unidad != l.unidad for o in guardadas):
+                guardadas.append(l)
+        if guardadas == self.lineas:
+            return
+        for clave in list(self.filas):
+            fila = self.filas.pop(clave)
+            fila.setParent(None)
+            fila.deleteLater()
+            self.casillas[clave].setChecked(False)
+        self.lineas = guardadas
+        for linea in self.lineas:
+            self._poner_fila(linea)
+        self.recalcular(guardar=False)
 
     def _poner_iconos(self):
         for fila in self.filas.values():

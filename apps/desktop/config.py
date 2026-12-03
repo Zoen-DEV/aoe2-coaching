@@ -36,6 +36,7 @@ DEFECTO = {
     # Guía de ritmo: la guía según la hora de la partida en las clasificatorias (ritmo.py).
     "ritmo": True,
     "ritmo_guia": None,             # id de la guía; None = la activa (guia_activa)
+    "aldeanos_partida": True,       # calculadora de aldeanos en las clasificatorias (aldeanos_overlay.py)
     # Panel.
     "guia_activa": "fast_castle",   # la que cargan los mapas [AoE2C] (aoe2c_guia.xs)
     "idioma": None,                 # es o en; None = el de Windows (la primera vez)

@@ -4,9 +4,10 @@ El juego crea la repetición al empezar la partida y le va añadiendo operacione
 (analisis.py): las sincronizaciones hacen avanzar el reloj del juego. Este lector
 sigue el archivo desde lo último que leyó (no lo relee entero) y da el tiempo de juego.
 
-Juego limpio: de la partida en curso solo se saca el reloj y, del propio jugador, los
-clics en las edades (para comparar con la guía). Los comandos de los demás jugadores
-no se decodifican: se saltan sin mirar qué son.
+Juego limpio: de la partida en curso solo se saca el reloj y, del propio jugador, sus
+investigaciones: los clics en las edades (para comparar con la guía) y las mejoras (para
+la calculadora de aldeanos). Los comandos de los demás jugadores no se decodifican: se
+saltan sin mirar qué son.
 
 Entre una escritura y la siguiente del juego, el reloj avanza solo con el reloj de pared
 y la velocidad de la partida (1,7 en las clasificatorias), hasta EXTRAPOLAR segundos:
@@ -40,6 +41,7 @@ class RelojVivo:
         self.ahora = ahora
         self.ms = 0                     # tiempo de juego leído (milisegundos)
         self.edades: dict[int, float] = {}  # edad (2, 3, 4) -> segundo de juego del clic propio
+        self.investigadas: dict[int, float] = {}  # tecnología -> segundo del primer clic propio en ella
         self.terminada = False          # llegó el fin de la partida o algo que no se entiende
         self.retrasos: list[float] = [] # segundos de pared entre llegadas de datos
         self._pos = 0                   # posición en el archivo de lo que hay en _buf
@@ -109,9 +111,11 @@ class RelojVivo:
             _, _, tech = struct.unpack_from("<Ihh", datos)
         except struct.error:
             return
+        segundo = round(self.ms / 1000, 1)
+        self.investigadas.setdefault(tech, segundo)
         edad = A.EDADES.get(tech)
         if edad is not None and edad not in self.edades:
-            self.edades[edad] = round(self.ms / 1000, 1)
+            self.edades[edad] = segundo
 
     def tiempo(self) -> float:
         """Segundos de juego ahora: lo leído más lo que pasó desde entonces (como mucho

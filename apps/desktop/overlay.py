@@ -33,7 +33,8 @@ import textos  # noqa: E402
 import tierlist as TL  # noqa: E402
 import vigilante as V  # noqa: E402
 from atajos import AtajoGlobal  # noqa: E402
-from match_ui import PanelMatch  # noqa: E402
+from match_ui import ALTURA as ALTURA_MATCH, MARGEN as MARGEN_MATCH, PanelMatch  # noqa: E402
+from aldeanos_overlay import Calculadora  # noqa: E402
 from estilo import (ACENTO, APAGADO, ATENCION, BANDERAS_CLIC, BIEN, BORDE, EMOJI, FONDO, MAL, PISTA,  # noqa: E402
                     SECUNDARIO, TARJETA, TEXTO, color, fuente)
 from estilo import (ORO, ORO_CLARO, P_BORDE_FUERTE, P_FONDO, P_SECUNDARIO, P_TARJETA,  # noqa: E402
@@ -712,6 +713,11 @@ class Overlay(QWidget):
         # de dónde salen los clics en Feudal de las ranked terminadas.
         self.ritmo = R.GuiaRitmo(historial, {}, self.config) if vigilante else None
         self.en_ritmo = False
+        # Calculadora de aldeanos en las clasificatorias (aldeanos_overlay.py), debajo de Match Info.
+        self.aldeanos = Calculadora(self.config, lambda: self.guardar_config()) if vigilante else None
+        self.opacidad_aldeanos = 0.0
+        if self.aldeanos:
+            self.aldeanos.al_cambiar = lambda: self.tick_aldeanos(inmediato=True)
         self.atajo: AtajoGlobal | None = None  # lo pone main (poner_atajo)
         if vigilante:
             vigilante.perfil = self.perfil_propio
@@ -830,6 +836,10 @@ class Overlay(QWidget):
         for w in (self.pestana, self.pestana_historial, self.panel_match):
             if w:
                 w.update()
+        if self.aldeanos:
+            self.aldeanos.pestana.setToolTip(t("ald_ov_desplegar"))
+            self.aldeanos.panel.datos = None  # se vuelve a dibujar con los textos nuevos
+            self.aldeanos.refrescar()
         if self.ventana_historial:
             self.ventana_historial.hide()
             self.ventana_historial.deleteLater()
@@ -920,7 +930,7 @@ class Overlay(QWidget):
                 self.ultimo_raise = ahora
         # 60 fps solo mientras algo se anima; en reposo basta con 20 comprobaciones por segundo.
         animando = (0 < self.opacidad < 1) or (0 < self.pliegue < 1) or self.aviso_paso is not None \
-            or ahora - self.inicio_entrada < 0.5 or 0 < self.opacidad_historial < 1 or 0 < self.opacidad_match < 1
+            or ahora - self.inicio_entrada < 0.5 or 0 < self.opacidad_historial < 1 or 0 < self.opacidad_match < 1             or 0 < self.opacidad_aldeanos < 1
         intervalo = 16 if animando else 50
         if self.temporizador.interval() != intervalo:
             self.temporizador.setInterval(intervalo)
@@ -1008,6 +1018,9 @@ class Overlay(QWidget):
             if self.ritmo:
                 activa = bool(self.config.get("ritmo", True)) and v.partida is not None
                 self.ritmo.seguir(v.ruta if activa else None, v.cabecera, self.perfil_propio())
+            if self.aldeanos:
+                activa = bool(self.config.get("aldeanos_partida", True)) and v.partida is not None
+                self.aldeanos.seguir(v.ruta if activa else None, v.cabecera, v.partida, self.perfil_propio())
             if self.perfil_detectado and self.perfil_detectado != self.config.get("match_perfil_detectado"):
                 self.config["match_perfil_detectado"] = self.perfil_detectado
                 self.guardar_config()
@@ -1017,9 +1030,43 @@ class Overlay(QWidget):
                    and self.juego_delante)
         self.opacidad_match = self.acercar(self.opacidad_match, 1.0 if visible else 0.0, 0.3)
         self.mostrar(self.panel_match, self.opacidad_match)
+        self.tick_aldeanos()
         if self.panel_match.isVisible() and ahora - self.ultimo_raise_match > 5:
             self.panel_match.raise_()  # el juego a veces se pone delante
+            if self.aldeanos:
+                for w in (self.aldeanos.pestana, self.aldeanos.panel):
+                    if w.isVisible():
+                        w.raise_()
             self.ultimo_raise_match = ahora
+
+    def tick_aldeanos(self, inmediato: bool = False):
+        """La calculadora de aldeanos: con Match Info (mismas condiciones y mismo atajo),
+        si no se apagó en Ajustes. Plegada se ve la pestaña; desplegada, el panel."""
+        a, v = self.aldeanos, self.vigilante
+        if not a or not v:
+            return
+        visible = (bool(self.config.get("aldeanos_partida", True)) and v.partida is not None
+                   and not self.match_oculto and self.juego_delante)
+        self.opacidad_aldeanos = 1.0 if inmediato and visible else self.acercar(
+            self.opacidad_aldeanos, 1.0 if visible else 0.0, 0.3)
+        if inmediato:
+            a.refrescar()
+        o = self.opacidad_aldeanos
+        self.mostrar(a.pestana, o if not a.abierta else 0)
+        self.mostrar(a.panel, o if a.abierta else 0)
+        if not (a.pestana.isVisible() or a.panel.isVisible()):
+            return
+        # Debajo de la tarjeta de Match Info (o donde iría, si está apagada).
+        pm = self.panel_match
+        pantalla = (pm.screen() or QGuiApplication.primaryScreen()).geometry()
+        if pm.isVisible() and pm.partida is not None:
+            y = pm.y() + pm.height() - MARGEN_MATCH + 8
+        else:
+            altura = self.config.get("match_altura")
+            if not isinstance(altura, (int, float)) or isinstance(altura, bool) or not 0 <= altura <= 1:
+                altura = ALTURA_MATCH
+            y = pantalla.y() + int(pantalla.height() * altura)
+        a.colocar(y, pantalla)
 
     def vista_de_ritmo(self) -> Vista | None:
         """La tarjeta de la guía de ritmo si hay una clasificatoria en curso con guía (y no
@@ -1450,6 +1497,7 @@ def main():
             print(destino / f"{nombre}.png")
         # El panel Match Info (partidas clasificatorias), con partidas inventadas.
         capturar_match(destino)
+        capturar_aldeanos(destino)
         # El panel: cada página, con datos inventados y sin tocar config.json.
         capturar_panel(destino, guias, ejemplo, args)
         return
@@ -1502,11 +1550,12 @@ def main():
         # Prácticas inventadas con la guía activa, para la guía de ritmo.
         historial, seguimiento = historial_de_ejemplo(guia_elegida(["--guia", config.get("guia_activa") or ""])), None
         inicio_demo = time.monotonic()
-        demo_juego = {"ms": 0, "clic": False}
+        demo_juego = {"ms": 0, "clic": False, "carretilla": False}
 
         def escribir_juego(s: float):
             """El "juego" escribe la repetición: el reloj empieza en 4:30 y va a 10x, para ver
-            pasar los pasos; a los 12 s de demo, el clic en Feudal del jugador 1 (el propio)."""
+            pasar los pasos; a los 12 s de demo, el clic en Feudal del jugador 1 (el propio), y a
+            los 22 s, la carretilla (la calculadora de aldeanos cambia la forma de recoger la comida)."""
             import struct
             import analisis as A
             objetivo = int((270 + 10 * 1.7 * s) * 1000)
@@ -1518,6 +1567,9 @@ def main():
             if s >= 12 and not demo_juego["clic"]:
                 demo_juego["clic"] = True
                 trozo += A.investigar_prueba(1, 101)
+            if s >= 22 and not demo_juego["carretilla"]:
+                demo_juego["carretilla"] = True
+                trozo += A.investigar_prueba(1, 213)
             with open(repeticion, "ab") as f:
                 f.write(trozo + struct.pack("<I", A.OP_VISTA) + bytes(12))
 
@@ -1534,6 +1586,8 @@ def main():
         fuente_estado = demo_match
         config = dict(config)  # lo que se cambie (la posición) no se guarda
         config["match_perfil"] = yo  # el jugador propio es el de la partida simulada
+        if not (config.get("aldeanos") or {}).get("lineas"):  # unidades para la calculadora de aldeanos
+            config["aldeanos"] = {"lineas": [{"u": "archer", "n": 2}, {"u": "skirmisher", "n": 1}]}
     else:
         lector = Lector(perfil, instalador.guias())
         historial = Historial()
@@ -1713,6 +1767,30 @@ def capturar_match(destino: Path):
         panel.poner(partida, estado, "la API respondió 503" if estado == ERROR else "")
         panel.imagen().save(str(destino / f"match_{nombre}.png"))
         print(destino / f"match_{nombre}.png")
+
+
+def capturar_aldeanos(destino: Path):
+    """aldeanos_<caso>.png: la calculadora de aldeanos de la partida, plegada, desplegada y
+    con la grilla abierta (mayas en Feudal, con carretilla y ballestero investigados)."""
+    import aldeanos_overlay as AO
+    import aldeanos_partida as AP
+    import arbol_civ
+    config = C.cargar(Path(os.devnull))
+    config["aldeanos"] = {"lineas": [{"u": "archer", "n": 2}, {"u": "skirmisher", "n": 1}, {"u": "villager", "n": 1}]}
+    calc = AO.Calculadora(config)
+    seg = calc.seguimiento
+    seg.civ, seg.equipo, seg.arbol = 16, (16, 1), arbol_civ.cargar(16, iconos_juego.juego())
+    seg.situacion = lambda: AP.situacion(16, (16, 1), {2: 500, 3: 900}, {213, 100}, 1100)
+    for r in AO.todos_los_iconos():
+        iconos_juego.icono(r)
+    for nombre, grilla in (("desplegada", False), ("grilla", True)):
+        calc.grilla_abierta = grilla
+        calc.refrescar()
+        calc.panel.imagen().save(str(destino / f"aldeanos_{nombre}.png"))
+        print(destino / f"aldeanos_{nombre}.png")
+    d = calc.datos()
+    AO.imagen_pestana(AO.total(d.resultado)).save(str(destino / "aldeanos_plegada.png"))
+    print(destino / "aldeanos_plegada.png")
 
 
 def capturar_panel(destino: Path, guias: dict, ejemplo: Historial, args: list[str]):

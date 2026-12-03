@@ -1836,6 +1836,9 @@ class PaginaAjustes(Pagina):
         guia_ritmo.setCurrentIndex(max(0, guia_ritmo.findData(cfg.get("ritmo_guia"))))
         guia_ritmo.currentIndexChanged.connect(lambda _i: self._poner("ritmo_guia", guia_ritmo.currentData()))
         self._opcion(match, t("op_ritmo_guia"), guia_ritmo)
+        self._opcion(match, t("op_aldeanos"),
+                     Interruptor(cfg.get("aldeanos_partida", True), lambda v: self._poner("aldeanos_partida", v)),
+                     info=t("op_aldeanos_desc"))
 
         # Carpetas (las encuentra rutas.py; aquí se pueden cambiar).
         carpetas = self._seccion(t("ajustes_carpetas"))
