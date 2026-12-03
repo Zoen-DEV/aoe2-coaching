@@ -6,6 +6,9 @@ desde el overlay): una repetición multijugador reciente cuya cabecera dice
 «clasificatoria» es una partida en curso. Acaba cuando la repetición deja de crecer
 o aparece otra.
 
+Las partidas de un jugador (contra la IA) no tienen Match Info, pero se siguen aparte
+(individual) para la calculadora de aldeanos.
+
 Al empezar, la partida se ve enseguida con los nombres (estado BUSCANDO) y el elo se
 pide en segundo plano, una sola vez: es una foto del inicio y no cambia mientras se
 juega. Los avisos (al_empezar, al_terminar) llegan siempre desde actualizar(), en el
@@ -84,6 +87,7 @@ class Vigilante:
         self._ruta: Path | None = None
         self._cabecera: CB.Cabecera | None = None
         self._ignoradas: set[str] = set()   # repeticiones ya vistas que no son clasificatorias
+        self._individual: tuple[Path, CB.Cabecera] | None = None  # partida de un jugador en curso
         self._lock = threading.Lock()
         self._resultado: tuple[str, object] | None = None  # (id de la partida, fichas o error)
         self._pidiendo = False
@@ -95,6 +99,8 @@ class Vigilante:
         lista = repeticiones(self.carpeta())
         ultima = lista[0] if lista else None
         self.en_curso = ultima is not None and self._reciente(ultima)
+        if self._individual is not None and (ultima != self._individual[0] or not self.en_curso):
+            self._individual = None
         if self._ruta is not None:
             if ultima is None or ultima != self._ruta or not self._reciente(ultima):
                 self._terminar()
@@ -112,6 +118,9 @@ class Vigilante:
             return
         if not (cab.multijugador and cab.clasificatoria):
             self._ignoradas.add(ultima.name)
+            if not cab.multijugador:
+                self._individual = (ultima, cab)
+                log.info("partida de un jugador: %s", ultima.name)
             return
         self._empezar(ultima, cab)
 
@@ -119,6 +128,11 @@ class Vigilante:
     def ruta(self) -> Path | None:
         """La repetición de la partida clasificatoria en curso."""
         return self._ruta
+
+    @property
+    def individual(self) -> tuple[Path, CB.Cabecera] | None:
+        """La repetición y la cabecera de la partida de un jugador (contra la IA) en curso."""
+        return self._individual
 
     @property
     def cabecera(self) -> CB.Cabecera | None:

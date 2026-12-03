@@ -261,6 +261,20 @@ def test_vigilante(tmp: Path):
     repeticion("MP sala.aoe2record", clasificatoria=False)
     v.actualizar()
     comprobar(v.estado == V.OCULTO and not avisos, "una partida no clasificatoria no se muestra")
+    comprobar(v.individual is None, "ni se sigue como partida de un jugador")
+    reloj.t += 5
+    sp = repeticion("SP ia.aoe2record", multijugador=False, clasificatoria=False,
+                    jugadores=[CB.JugadorCabecera(1, "yo", HERA, 2, 0, 1), CB.JugadorCabecera(2, "IA", 0xFFFFFFFF, 3, 1, 2)])
+    v.actualizar()
+    comprobar(v.individual is not None and v.individual[0] == sp and v.estado == V.OCULTO and not avisos,
+              "contra la IA: se sigue aparte, sin Match Info")
+    reloj.t += 10
+    os.utime(sp, (reloj.t, reloj.t))
+    v.actualizar()
+    comprobar(v.individual is not None and v.individual[0] == sp, "mientras se juega, sigue")
+    reloj.t += V.SIN_ESCRITURA + 1
+    v.actualizar()
+    comprobar(v.individual is None, "deja de crecer: acabó")
     reloj.t += 5
     r = repeticion("MP ranked.aoe2record")
     v.actualizar()

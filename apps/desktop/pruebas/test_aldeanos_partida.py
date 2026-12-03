@@ -190,6 +190,18 @@ def test_seguimiento(tmp: Path):
               "civilización, equipo e investigaciones propias")
     seg.seguir(None, None, None, None)
     comprobar(seg.reloj is None and seg.situacion().investigadas == frozenset(), "al acabar, nada")
+    # Contra la IA: sin partida (Match Info); el propio jugador sale de la cabecera aunque
+    # no se sepa el perfil (la única persona; las IA llevan PERFIL_IA).
+    jugadores = [CB.JugadorCabecera(1, "yo", 0, 2, 0, MAYAS), CB.JugadorCabecera(2, "IA aliada", P.PERFIL_IA, 2, 2, 1),
+                 CB.JugadorCabecera(3, "IA", P.PERFIL_IA, 3, 1, 9)]
+    ruta = AN.escribir_prueba(tmp / "ia.aoe2record", jugadores, AN.sync_prueba(1000) + AN.investigar_prueba(1, 213)
+                              + AN.sync_prueba(500), multijugador=False, clasificatoria=False)
+    cab = CB.leer(ruta.read_bytes())
+    seg.seguir(ruta, cab, None, None)
+    s = seg.situacion()
+    comprobar(seg.nueva and s.civ == MAYAS and set(s.equipo) == {MAYAS, 1} and 213 in s.investigadas,
+              "contra la IA: civilización, equipo (con la IA aliada) e investigaciones propias")
+    comprobar(P.jugador_propio(cab, None).numero == 1, "el propio jugador, sin perfil")
 
 
 def test_ventana():

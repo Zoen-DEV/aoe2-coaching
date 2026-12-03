@@ -28,6 +28,7 @@ from pathlib import Path
 import aldeanos as A
 import aldeanos_datos as D
 import arbol_civ
+import cabecera as CB
 import civilizaciones
 from reloj_vivo import RelojVivo
 
@@ -251,11 +252,25 @@ def en_hilo(funcion: Callable[[], None]) -> None:
     threading.Thread(target=funcion, daemon=True).start()
 
 
+PERFIL_IA = 0xFFFFFFFF  # el ID de perfil de las IA en la cabecera
+
+
+def jugador_propio(cabecera, perfil: int | None):
+    """El jugador propio en la cabecera: el del perfil o, en una partida de un jugador,
+    la única persona (las IA llevan PERFIL_IA)."""
+    yo = next((j for j in cabecera.jugadores if perfil and j.perfil == perfil), None)
+    if yo is None and not getattr(cabecera, "multijugador", True):
+        personas = [j for j in cabecera.jugadores if j.perfil != PERFIL_IA]
+        yo = personas[0] if len(personas) == 1 else None
+    return yo
+
+
 @dataclass
 class Seguimiento:
-    """Sigue la repetición de la clasificatoria en curso: reloj, edad e investigaciones
-    del propio jugador, y el árbol de su civilización. El overlay llama a seguir() cada
-    segundo con lo que sabe el vigilante."""
+    """Sigue la repetición de la partida en curso (clasificatoria o contra la IA): reloj,
+    edad e investigaciones del propio jugador, y el árbol de su civilización. El overlay
+    llama a seguir() cada segundo con lo que sabe el vigilante; contra la IA no hay
+    partida (Match Info) y todo sale de la cabecera."""
     juego: Callable[[], Path | None] = lambda: None
     en_segundo_plano: Callable[[Callable[[], None]], None] = en_hilo
     reloj: RelojVivo | None = None
@@ -266,16 +281,21 @@ class Seguimiento:
     _ruta: Path | None = field(default=None, repr=False)
 
     def seguir(self, ruta: Path | None, cabecera, partida, perfil: int | None) -> None:
-        if ruta is None or cabecera is None or partida is None:
+        if ruta is None or cabecera is None:
             self.reloj, self._ruta, self.arbol = None, None, None
             return
         if ruta != self._ruta:
             self._ruta, self.nueva, self.arbol = ruta, True, None
-            yo_cab = next((j for j in cabecera.jugadores if perfil and j.perfil == perfil), None)
-            yo = partida.yo
+            yo_cab = jugador_propio(cabecera, perfil)
+            yo = partida.yo if partida else None
             self.civ = yo.civ if yo else (yo_cab.civ if yo_cab else 0)
-            mi_equipo = next((e for e in partida.equipos if any(j.soy_yo for j in e.jugadores)), None)
-            self.equipo = tuple(j.civ for j in mi_equipo.jugadores) if mi_equipo else ((self.civ,) if self.civ else ())
+            mi_equipo = next((e for e in partida.equipos if any(j.soy_yo for j in e.jugadores)), None)                 if partida else None
+            if mi_equipo:
+                self.equipo = tuple(j.civ for j in mi_equipo.jugadores)
+            elif yo_cab and yo_cab.equipo != CB.SIN_EQUIPO:
+                self.equipo = tuple(j.civ for j in cabecera.jugadores if j.equipo == yo_cab.equipo)
+            else:
+                self.equipo = (self.civ,) if self.civ else ()
             # Sin saber quién es uno, no se mira ningún comando: solo el reloj.
             self.reloj = RelojVivo(ruta, jugador=yo_cab.numero if yo_cab else None,
                                    velocidad=getattr(cabecera, "velocidad", 0.0))

@@ -706,6 +706,7 @@ class Overlay(QWidget):
         self.panel_match = PanelMatch(self.config, al_mover=lambda: self.guardar_config()) if vigilante else None
         self.opacidad_match = 0.0
         self.match_oculto = False  # ocultado con el atajo (hasta la partida siguiente)
+        self.ultima_individual = None  # repetición de la última partida contra la IA vista
         self.ultima_vigilancia = 0.0
         self.ultimo_raise_match = 0.0
         self.perfil_detectado: int | None = None  # lo pone detectar_perfil (en otro hilo)
@@ -998,7 +999,7 @@ class Overlay(QWidget):
 
     def alternar_match(self):
         """El atajo: oculta o vuelve a mostrar el panel durante la partida."""
-        if self.vigilante and self.vigilante.partida is not None:
+        if self.vigilante and (self.vigilante.partida is not None or self.vigilante.individual is not None):
             self.match_oculto = not self.match_oculto
 
     def poner_atajo(self, texto: str) -> bool:
@@ -1015,12 +1016,19 @@ class Overlay(QWidget):
         if ahora - self.ultima_vigilancia >= 1.0:
             self.ultima_vigilancia = ahora
             v.actualizar()
+            individual = v.individual[0] if v.individual else None
+            if individual is not None and individual != self.ultima_individual:
+                self.match_oculto = False  # como al empezar una clasificatoria
+            self.ultima_individual = individual
             if self.ritmo:
                 activa = bool(self.config.get("ritmo", True)) and v.partida is not None
                 self.ritmo.seguir(v.ruta if activa else None, v.cabecera, self.perfil_propio())
             if self.aldeanos:
-                activa = bool(self.config.get("aldeanos_partida", True)) and v.partida is not None
-                self.aldeanos.seguir(v.ruta if activa else None, v.cabecera, v.partida, self.perfil_propio())
+                # En las clasificatorias y contra la IA (sin Match Info: solo la cabecera).
+                ruta, cab = (v.ruta, v.cabecera) if v.partida is not None else (v.individual or (None, None))
+                if not self.config.get("aldeanos_partida", True):
+                    ruta = None
+                self.aldeanos.seguir(ruta, cab, v.partida, self.perfil_propio())
             if self.perfil_detectado and self.perfil_detectado != self.config.get("match_perfil_detectado"):
                 self.config["match_perfil_detectado"] = self.perfil_detectado
                 self.guardar_config()
@@ -1031,8 +1039,10 @@ class Overlay(QWidget):
         self.opacidad_match = self.acercar(self.opacidad_match, 1.0 if visible else 0.0, 0.3)
         self.mostrar(self.panel_match, self.opacidad_match)
         self.tick_aldeanos()
-        if self.panel_match.isVisible() and ahora - self.ultimo_raise_match > 5:
-            self.panel_match.raise_()  # el juego a veces se pone delante
+        aldeanos_visibles = self.aldeanos and (self.aldeanos.pestana.isVisible() or self.aldeanos.panel.isVisible())
+        if (self.panel_match.isVisible() or aldeanos_visibles) and ahora - self.ultimo_raise_match > 5:
+            if self.panel_match.isVisible():
+                self.panel_match.raise_()  # el juego a veces se pone delante
             if self.aldeanos:
                 for w in (self.aldeanos.pestana, self.aldeanos.panel):
                     if w.isVisible():
@@ -1040,13 +1050,14 @@ class Overlay(QWidget):
             self.ultimo_raise_match = ahora
 
     def tick_aldeanos(self, inmediato: bool = False):
-        """La calculadora de aldeanos: con Match Info (mismas condiciones y mismo atajo),
-        si no se apagó en Ajustes. Plegada se ve la pestaña; desplegada, el panel."""
+        """La calculadora de aldeanos: en las clasificatorias (con Match Info, mismo atajo)
+        y contra la IA, si no se apagó en Ajustes. Plegada se ve la pestaña; desplegada,
+        el panel."""
         a, v = self.aldeanos, self.vigilante
         if not a or not v:
             return
-        visible = (bool(self.config.get("aldeanos_partida", True)) and v.partida is not None
-                   and not self.match_oculto and self.juego_delante)
+        visible = (bool(self.config.get("aldeanos_partida", True))
+                   and (v.partida is not None or v.individual is not None) and not self.match_oculto and self.juego_delante)
         self.opacidad_aldeanos = 1.0 if inmediato and visible else self.acercar(
             self.opacidad_aldeanos, 1.0 if visible else 0.0, 0.3)
         if inmediato:
