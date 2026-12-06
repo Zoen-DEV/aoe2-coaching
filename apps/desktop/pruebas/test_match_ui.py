@@ -4,7 +4,7 @@
 
 Dibuja el panel en memoria con las partidas de ejemplo (1v1, por equipos y sin rating)
 en cada estado y comprueba lo que se calcula: tamaño, orden de los equipos, textos de
-cada jugador, consejos, opciones de Ajustes y arrastre.
+cada jugador, consejos, opciones de Ajustes y que no se arrastra.
 """
 
 import json
@@ -134,8 +134,7 @@ def test_consejos():
 def test_ventana():
     print("ventana")
     config: dict = {}
-    guardado = []
-    panel = M.PanelMatch(config, al_mover=lambda: guardado.append(True))
+    panel = M.PanelMatch(config)
     panel.poner(partida_de_ejemplo("1v1"))
     s = panel.pantalla()
     comprobar(panel.x() + panel.width() - M.MARGEN == s.x() + s.width()
@@ -151,18 +150,17 @@ def test_ventana():
 
     inicio = panel.pos()
     panel.mousePressEvent(raton(QMouseEvent.Type.MouseButtonPress, inicio.x() + 50, inicio.y() + 20))
-    panel.mouseMoveEvent(raton(QMouseEvent.Type.MouseMove, inicio.x() + 50 - 40, inicio.y() + 20 + 150))
-    panel.mouseReleaseEvent(raton(QMouseEvent.Type.MouseButtonRelease, inicio.x() + 50 - 40, inicio.y() + 20 + 150))
-    comprobar(config["match_lado"] == "derecha" and panel.x() == inicio.x() and panel.y() == inicio.y() + 150
-              and guardado, "arrastrar un poco: sigue en el borde y guarda la altura")
+    panel.mouseMoveEvent(raton(QMouseEvent.Type.MouseMove, s.x() + 80, inicio.y() + 20 + 150))
+    panel.mouseReleaseEvent(raton(QMouseEvent.Type.MouseButtonRelease, s.x() + 80, inicio.y() + 20 + 150))
+    comprobar(panel.pos() == inicio and "match_lado" not in config and "match_altura" not in config,
+              "fijo: arrastrarlo no lo mueve ni guarda nada")
+    config["match_altura"] = 0.4
     otro = M.PanelMatch(config)
     otro.poner(partida_de_ejemplo("equipos"))
-    comprobar(abs(otro.y() - (inicio.y() + 150)) <= 1, "la altura guardada se respeta")
-    panel.mousePressEvent(raton(QMouseEvent.Type.MouseButtonPress, panel.x() + 50, panel.y() + 20))
-    panel.mouseMoveEvent(raton(QMouseEvent.Type.MouseMove, s.x() + 80, panel.y() + 20))
-    panel.mouseReleaseEvent(raton(QMouseEvent.Type.MouseButtonRelease, s.x() + 80, panel.y() + 20))
-    comprobar(config["match_lado"] == "izquierda" and panel.x() == s.x() - M.MARGEN,
-              "llevarlo al otro lado lo pega al borde izquierdo")
+    comprobar(otro.y() + M.MARGEN == s.y() + int(s.height() * 0.4), "la altura de Ajustes se respeta")
+    config["match_lado"] = "izquierda"
+    panel.recolocar()
+    comprobar(panel.x() == s.x() - M.MARGEN, "en el borde izquierdo si se elige en Ajustes")
     config["match_altura"] = 5
     otro.recolocar()
     comprobar(otro.y() + M.MARGEN == s.y() + int(s.height() * M.ALTURA), "una altura mal guardada se ignora")
@@ -244,6 +242,17 @@ def test_overlay():
         ruta.unlink()
         ticks()
         comprobar(not panel.isVisible() and v.partida is None, "acaba la partida: se oculta solo")
+        calc = w.aldeanos
+        comprobar(not (calc.pestana.isVisible() or calc.panel.isVisible()), "sin partida, la calculadora no se ve")
+        config["aldeanos_siempre"] = True
+        ticks()
+        comprobar(calc.pestana.isVisible(), "«siempre visible»: la calculadora se ve fuera de la partida")
+        w.juego_delante = False
+        ticks()
+        comprobar(not calc.pestana.isVisible(), "sin el juego delante, no")
+        w.juego_delante = True
+        config["aldeanos_siempre"] = False
+        ticks()
         w.match_oculto = True
         ruta2, _, _ = V.simular(carpeta, "equipos")
         ticks()
@@ -341,9 +350,8 @@ def test_ajustes():
     comprobar(config["match_perfil"] is None, "vacío: vuelve a usarse el deducido")
     pagina.lado_match.setCurrentIndex(pagina.lado_match.findData("izquierda"))
     comprobar(config["match_lado"] == "izquierda", "elegir el borde izquierdo")
-    config["match_altura"] = 0.5
-    pagina._centrar_match()
-    comprobar(config["match_altura"] is None and config["match_lado"] == "derecha", "«Posición inicial»")
+    pagina.altura_match.setValue(30)
+    comprobar(config["match_altura"] == 0.3, "elegir la altura")
 
 
 def main():

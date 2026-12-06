@@ -703,7 +703,7 @@ class Overlay(QWidget):
         self.ultimo_raise = 0.0
         # Match Info: jugadores y elo de la partida clasificatoria en curso (vigilante.py).
         self.vigilante = vigilante
-        self.panel_match = PanelMatch(self.config, al_mover=lambda: self.guardar_config()) if vigilante else None
+        self.panel_match = PanelMatch(self.config) if vigilante else None
         self.opacidad_match = 0.0
         self.match_oculto = False  # ocultado con el atajo (hasta la partida siguiente)
         self.ultima_individual = None  # repetición de la última partida contra la IA vista
@@ -1051,13 +1051,15 @@ class Overlay(QWidget):
 
     def tick_aldeanos(self, inmediato: bool = False):
         """La calculadora de aldeanos: en las clasificatorias (con Match Info, mismo atajo)
-        y contra la IA, si no se apagó en Ajustes. Plegada se ve la pestaña; desplegada,
+        y contra la IA, si no se apagó en Ajustes; con «Siempre visible», también fuera de
+        la partida mientras el juego esté delante. Plegada se ve la pestaña; desplegada,
         el panel."""
         a, v = self.aldeanos, self.vigilante
         if not a or not v:
             return
         visible = (bool(self.config.get("aldeanos_partida", True))
-                   and (v.partida is not None or v.individual is not None) and not self.match_oculto and self.juego_delante)
+                   and (v.partida is not None or v.individual is not None or bool(self.config.get("aldeanos_siempre")))
+                   and not self.match_oculto and self.juego_delante)
         self.opacidad_aldeanos = 1.0 if inmediato and visible else self.acercar(
             self.opacidad_aldeanos, 1.0 if visible else 0.0, 0.3)
         if inmediato:

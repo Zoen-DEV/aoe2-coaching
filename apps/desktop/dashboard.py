@@ -44,6 +44,7 @@ import repeticiones
 import rutas
 import soporte
 import textos
+from match_ui import ALTURA as ALTURA_MATCH
 from estilo import ATENCION, BIEN, GRANATE, GRANATE_CLARO, MAL, ORO_CLARO, P_BORDE_FUERTE, P_ELEVADA
 from estilo import ORO as ACENTO
 from estilo import P_APAGADO as APAGADO
@@ -1824,8 +1825,30 @@ class PaginaAjustes(Pagina):
         cpos = QHBoxLayout(posicion)
         cpos.setContentsMargins(0, 0, 0, 0)
         cpos.addWidget(lado_match)
-        cpos.addWidget(boton(t("match_centrar"), self._centrar_match))
         self._opcion(match, t("op_match_posicion"), posicion)
+        # La altura: fija durante la partida (no se arrastra), se elige aquí.
+        altura = cfg.get("match_altura")
+        if not isinstance(altura, (int, float)) or isinstance(altura, bool) or not 0 <= altura <= 1:
+            altura = ALTURA_MATCH
+        altura_match = QSlider(Qt.Orientation.Horizontal)
+        altura_match.setRange(0, 90)
+        altura_match.setValue(round(100 * altura))
+        altura_match.setFixedWidth(180)
+        valor_altura = etiqueta(f"{altura_match.value()}%", 9.5, QFont.Weight.DemiBold, SECUNDARIO)
+        valor_altura.setFixedWidth(40)
+
+        def cambiar_altura(v):
+            valor_altura.setText(f"{v}%")
+            self._poner("match_altura", v / 100)
+            self._recolocar_match()
+        altura_match.valueChanged.connect(cambiar_altura)
+        self.altura_match = altura_match
+        caja_altura = QWidget()
+        ca = QHBoxLayout(caja_altura)
+        ca.setContentsMargins(0, 0, 0, 0)
+        ca.addWidget(altura_match)
+        ca.addWidget(valor_altura)
+        self._opcion(match, t("op_match_altura"), caja_altura, info=t("op_match_altura_desc"))
         # Guía de ritmo: la guía según la hora de la partida (ritmo.py).
         self._opcion(match, t("op_ritmo"), Interruptor(cfg.get("ritmo", True), lambda v: self._poner("ritmo", v)),
                      info=t("op_ritmo_desc"))
@@ -1839,6 +1862,9 @@ class PaginaAjustes(Pagina):
         self._opcion(match, t("op_aldeanos"),
                      Interruptor(cfg.get("aldeanos_partida", True), lambda v: self._poner("aldeanos_partida", v)),
                      info=t("op_aldeanos_desc"))
+        self._opcion(match, t("op_aldeanos_siempre"),
+                     Interruptor(cfg.get("aldeanos_siempre", False), lambda v: self._poner("aldeanos_siempre", v)),
+                     info=t("op_aldeanos_siempre_desc"))
 
         # Carpetas (las encuentra rutas.py; aquí se pueden cambiar).
         carpetas = self._seccion(t("ajustes_carpetas"))
@@ -1954,13 +1980,6 @@ class PaginaAjustes(Pagina):
 
     def _lado_match(self, lado: str):
         self._poner("match_lado", lado)
-        self._recolocar_match()
-
-    def _centrar_match(self):
-        """«Posición inicial»: a la derecha, a la altura de siempre."""
-        self.panel.config["match_altura"] = None
-        self.lado_match.setCurrentIndex(self.lado_match.findData("derecha"))  # guarda y recoloca
-        self._poner("match_lado", "derecha")
         self._recolocar_match()
 
     def _recolocar_match(self):

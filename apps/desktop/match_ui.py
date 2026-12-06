@@ -9,7 +9,7 @@ de los streamers.
 - Estados: buscando datos (nombres sin elo), cargado, error (un «!» con el motivo) y,
   por jugador, «Sin rating».
 
-Se arrastra en vertical y, al soltarlo, se pega al borde más cercano. Recibe clics sin
+Fijo durante la partida: el borde y la altura se eligen en Ajustes. Recibe clics sin
 quitarle el foco al juego. Solo dibuja: qué partida se muestra y cuándo lo decide el
 overlay con el vigilante (vigilante.py).
 
@@ -228,21 +228,18 @@ class PintorMatch:
 class PanelMatch(QWidget):
     """La ventana del panel. config: el diccionario compartido (lado, altura y opciones)."""
 
-    def __init__(self, config: dict, al_mover=None):
+    def __init__(self, config: dict):
         super().__init__()
         self.config = config
-        self.al_mover = al_mover  # se llama al soltar tras arrastrar (para guardar la posición)
         self.partida: Partida | None = None
         self.estado = CARGADO
         self.error = ""
         self.consejos: list[tuple[QRectF, str]] = []
-        self._arrastre: QPoint | None = None
         self._opciones: Opciones | None = None
         self.setWindowFlags(BANDERAS_CLIC)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         self.setMouseTracking(True)
-        self.setCursor(Qt.CursorShape.SizeVerCursor)
         self.setWindowTitle("Match Info")
 
     @property
@@ -280,32 +277,13 @@ class PanelMatch(QWidget):
         if self.isVisible():
             self.update()  # la franja de color cambia de lado
 
-    def mousePressEvent(self, e):
-        if e.button() == Qt.MouseButton.LeftButton:
-            self._arrastre = e.globalPosition().toPoint() - self.pos()
-
     def mouseMoveEvent(self, e):
-        if self._arrastre is not None:
-            self.move(e.globalPosition().toPoint() - self._arrastre)
-            return
         pos = QPointF(e.position()) - QPointF(MARGEN, MARGEN)
         consejo = next((c for r, c in self.consejos if r.contains(pos)), "")
         if consejo:
             QToolTip.showText(e.globalPosition().toPoint() + QPoint(10, 14), consejo, self)
         else:
             QToolTip.hideText()
-
-    def mouseReleaseEvent(self, e):
-        if e.button() == Qt.MouseButton.LeftButton and self._arrastre is not None:
-            self._arrastre = None
-            s = self.pantalla()
-            centro = self.x() + self.width() / 2
-            self.config["match_lado"] = "derecha" if centro >= s.x() + s.width() / 2 else "izquierda"
-            altura = (self.y() + MARGEN - s.y()) / max(1, s.height())
-            self.config["match_altura"] = round(max(0.0, min(1.0, altura)), 4)
-            self.recolocar()  # se pega al borde más cercano
-            if self.al_mover:
-                self.al_mover()
 
     def pintar(self, p: QPainter):
         if self.partida is None:
@@ -341,7 +319,7 @@ class PanelMatch(QWidget):
 
 def main():
     """--demo [1v1|equipos|sin_rating] [--izquierda]: el panel con una partida inventada.
-    Pasa por los estados (buscando, cargado y error) cada 4 s; se arrastra y se cierra con
+    Pasa por los estados (buscando, cargado y error) cada 4 s; se cierra con
     Esc o clic derecho."""
     from PySide6.QtCore import QTimer
     from PySide6.QtWidgets import QApplication
