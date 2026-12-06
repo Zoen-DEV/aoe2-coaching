@@ -2,7 +2,8 @@
 debajo de Match Info, que se despliega en un panel (lo que calcula, en
 aldeanos_partida.py).
 
-- Plegada: el icono del aldeano y cuántos hacen falta en total.
+- Plegada: el icono del aldeano, cuántos hacen falta en total y los de cada recurso
+  (siempre a la vista, del ancho de Match Info).
 - Desplegada: los aldeanos de cada recurso (con su icono del juego), las unidades
   elegidas con cuántos edificios las producen (− y +) y, debajo, el selector de
   unidades: una pestaña de favoritas y otra con todas las de la civilización por
@@ -50,7 +51,7 @@ CATEGORIA = 24       # cabecera de cada categoría
 CELDA = 26           # cada icono de la grilla (con su hueco)
 SIN_FAVORITAS = 34
 RADIO = 8
-PESTANA_ANCHO, PESTANA_ALTO = 72, 30
+PESTANA_ANCHO, PESTANA_ALTO = ANCHO, 30  # plegada: del ancho de Match Info
 ICONOS_RECURSO = {r: f"icons/resource_{r}_transparent.png" for r in A.RECURSOS}
 ICONO_ALDEANO = A.ruta_icono("villager")
 IZQ = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
@@ -424,7 +425,9 @@ class PintorAldeanos:
         return y + alto_grilla(len(unidades)) - 2
 
 
-def pintar_pestana(p: QPainter, total: int | None, derecha: bool, encima: bool):
+def pintar_pestana(p: QPainter, total: int | None, derecha: bool, encima: bool,
+                   recursos: tuple[int, ...] | None = None):
+    """recursos: los aldeanos de cada recurso (en el orden de A.RECURSOS); None sin unidades."""
     w, h = PESTANA_ANCHO, PESTANA_ALTO
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
     p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
@@ -437,9 +440,21 @@ def pintar_pestana(p: QPainter, total: int | None, derecha: bool, encima: bool):
     cx = 11 if derecha else w - 11
     chevron(p, cx, h / 2, "izquierda" if derecha else "derecha", tinta)
     x = 22 if derecha else 8
+    fin = w - 8 if derecha else w - 22
     icono(p, QRectF(x, (h - 18) / 2, 18, 18), ICONO_ALDEANO)
-    texto(p, QRectF(x + 22, 0, w - x - 26, h), "—" if total is None else str(total), fuente(10, QFont.Weight.Bold),
+    texto(p, QRectF(x + 22, 0, 30, h), "—" if total is None else str(total), fuente(10, QFont.Weight.Bold),
           TEXTO, IZQ)
+    # Separador y, a su derecha, los aldeanos de cada recurso.
+    x += 54
+    p.fillRect(QRectF(x, 8, 1, h - 16), color(BORDE, 130))
+    x += 6
+    col = (fin - x) / len(A.RECURSOS)
+    fb = fuente(9.5, QFont.Weight.Bold)
+    for k, r in enumerate(A.RECURSOS):
+        n = recursos[k] if recursos else 0
+        cx = x + k * col
+        icono(p, QRectF(cx, (h - 16) / 2, 16, 16), ICONOS_RECURSO[r])
+        texto(p, QRectF(cx + 19, 0, col - 19, h), str(n), fb, TEXTO if n else APAGADO, IZQ)
 
 
 # --- Ventanas ---------------------------------------------------------------------------
@@ -460,15 +475,16 @@ class PestanaAldeanos(_Ventana):
     def __init__(self, al_pulsar):
         super().__init__(al_pulsar)
         self.total: int | None = None
+        self.recursos: tuple[int, ...] | None = None
         self.derecha = True
         self.encima = False
         self.setFixedSize(PESTANA_ANCHO, PESTANA_ALTO)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setToolTip(t("ald_ov_desplegar"))
 
-    def poner(self, total: int | None, derecha: bool):
-        if (total, derecha) != (self.total, self.derecha):
-            self.total, self.derecha = total, derecha
+    def poner(self, total: int | None, derecha: bool, recursos: tuple[int, ...] | None = None):
+        if (total, derecha, recursos) != (self.total, self.derecha, self.recursos):
+            self.total, self.derecha, self.recursos = total, derecha, recursos
             self.update()
 
     def enterEvent(self, _):
@@ -485,7 +501,7 @@ class PestanaAldeanos(_Ventana):
 
     def paintEvent(self, _):
         p = QPainter(self)
-        pintar_pestana(p, self.total, self.derecha, self.encima)
+        pintar_pestana(p, self.total, self.derecha, self.encima, self.recursos)
         p.end()
 
 
@@ -565,11 +581,16 @@ class PanelAldeanos(_Ventana):
         return img
 
 
-def imagen_pestana(total: int | None, derecha: bool = True) -> QImage:
+def recursos_de(r: P.Resultado) -> tuple[int, ...] | None:
+    """Los aldeanos de cada recurso, como en el panel (None sin unidades elegidas)."""
+    return tuple(entero(r.total[x]) for x in A.RECURSOS) if r.lineas else None
+
+
+def imagen_pestana(total: int | None, derecha: bool = True, recursos: tuple[int, ...] | None = None) -> QImage:
     img = QImage(PESTANA_ANCHO, PESTANA_ALTO, QImage.Format.Format_ARGB32_Premultiplied)
     img.fill(Qt.GlobalColor.transparent)
     p = QPainter(img)
-    pintar_pestana(p, total, derecha, False)
+    pintar_pestana(p, total, derecha, False, recursos)
     p.end()
     return img
 
@@ -649,7 +670,7 @@ class Calculadora:
 
     def refrescar(self):
         d = self.datos()
-        self.pestana.poner(total(d.resultado), self.derecha)
+        self.pestana.poner(total(d.resultado), self.derecha, recursos_de(d.resultado))
         self.panel.poner(d)
         if self._iconos_listos and not self._iconos_puestos:
             self._iconos_puestos = True

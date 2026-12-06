@@ -1806,7 +1806,7 @@ def capturar_aldeanos(destino: Path):
         calc.panel.imagen().save(str(destino / f"aldeanos_{nombre}.png"))
         print(destino / f"aldeanos_{nombre}.png")
     d = calc.datos()
-    AO.imagen_pestana(AO.total(d.resultado)).save(str(destino / "aldeanos_plegada.png"))
+    AO.imagen_pestana(AO.total(d.resultado), recursos=AO.recursos_de(d.resultado)).save(str(destino / "aldeanos_plegada.png"))
     print(destino / "aldeanos_plegada.png")
 
 

@@ -214,6 +214,9 @@ def test_ventana():
     calc = AO.Calculadora(config, lambda: guardados.append(1), juego=lambda: None)
     calc._iconos_pedidos = True  # sin juego: sin iconos
     calc.refrescar()
+    comprobar(calc.pestana.recursos == AO.recursos_de(calc.datos().resultado)
+              and sum(calc.pestana.recursos) == calc.pestana.total, "plegada: los aldeanos de cada recurso, siempre a la vista")
+    comprobar(calc.pestana.width() == AO.ANCHO, "plegada: del ancho de Match Info")
     comprobar(calc.pestana.total == AO.total(calc.datos().resultado) and calc.pestana.total > 0,
               "la pestaña lleva el total")
     img = calc.panel.imagen()
@@ -264,7 +267,7 @@ def test_ventana():
     vacio = AO.Calculadora({"aldeanos_favoritos": "roto"}, juego=lambda: None)
     vacio._iconos_pedidos = True
     vacio.refrescar()
-    comprobar(vacio.pestana.total is None and vacio.datos().selector and vacio.favoritas() == [],
+    comprobar(vacio.pestana.total is None and vacio.pestana.recursos is None and vacio.datos().selector and vacio.favoritas() == [],
               "sin unidades: «—» y el selector abierto")
     vacio.vista = "favoritas"
     comprobar(vacio.panel.imagen().height() > 100, "favoritas vacías")
