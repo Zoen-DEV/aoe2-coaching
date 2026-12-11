@@ -1,0 +1,814 @@
+/*
+	Pampa (AoE2 Coaching)
+
+	Mapa abierto al estilo Arabia, ambientado en la pampa humeda argentina:
+	una llanura verde y casi plana, con lomadas suaves, lagunas,
+	montes aislados de arboles, vacas, nyandues y venados de las pampas.
+
+	Pensado para competitivo, sobre todo 1v1. Todos los jugadores tienen
+	los mismos recursos, a las mismas distancias:
+
+	- 3 bosques propios, del mismo tamanyo para todos.
+	- 6 arbustos de bayas.
+	- 4 vacas junto al centro urbano y 2 sueltas mas lejos.
+	- 2 jabalies para atraer, 4 venados de las pampas y 3 nyandues lejos.
+	- Oro: 7 + 4 + 4. Piedra: 5 + 4.
+	- Sin acantilados: la pampa es llana y el paso nunca queda cerrado.
+	- Una laguna por jugador con 3 peces costeros en su orilla; el lugar cambia.
+
+	Instalacion: copiar en
+	%USERPROFILE%\Games\Age of Empires 2 DE\<id>\resources\_common\random-map-scripts\
+	o instalar el mod "Mapa Pampa" (py content/mods/mapa-pampa/build.py --install).
+*/
+
+/* ---------------------------------------------------------------- Constantes */
+
+/* Terrenos */
+#const PASTO 0                 /* pasto verde, el suelo de la pampa */
+#const PASTO_BASE 9            /* pasto algo mas oscuro: la tierra de cada jugador */
+#const PASTO_ALTO 12           /* manchas de pasto alto */
+#const PASTO_FLORES 122        /* pasto con flores */
+#const PASTO_SECO 100          /* pajonal seco */
+#const ORILLA 2                /* playa: orilla de las lagunas (tierra firme) */
+#const LAGUNA 1                /* agua de la laguna */
+#const MONTE 133               /* monte de arboles (roble verde, lo mas parecido al tala) */
+#const MATORRAL 89             /* matorral: borde de los montes */
+
+/* Marcadores: la tierra de cada jugador se pinta con uno distinto mientras se generan su
+   laguna y sus bosques; al final vuelve a ser PASTO_BASE (la tecnica de Arabia). */
+#const TIERRA_A 97
+#const TIERRA_B 98
+#const TIERRA_C 84
+#const TIERRA_D 85
+#const TIERRA_E 86
+#const TIERRA_F 87
+#const TIERRA_G 33
+#const TIERRA_H 34
+
+/* Arboles sueltos y plantas */
+#const ARBOL_SUELTO 2567       /* roble verde: arbol suelto, como el ombu de las estancias */
+#const PLANTA_FLORES 1366
+#const PLANTA_YUYO 1364
+#const PLANTA_ARBUSTO 1362
+
+/* Animales */
+#const VACA_A 705              /* cuatro pelajes de vaca */
+#const VACA_B 1596
+#const VACA_C 1598
+#const VACA_D 1600
+#const NANDU 2597              /* nyandu (Rhea) */
+#const VENADO 65               /* venado de las pampas */
+#const YAGUARETE 812           /* yaguarete: vivia en la pampa hasta el siglo XIX */
+#const CARANCHO 96             /* ave rapaz (halcon) */
+#const PEZ_COSTERO 69          /* pez costero (shore fish) */
+#const MARCA_AGUA 1543         /* marcador invisible de una casilla: lleva el pez encima */
+
+/* ---------------------------------------------------------------- Jugadores */
+
+<PLAYER_SETUP>
+	random_placement
+	ai_info_map_type ARABIA 0 0
+
+<LAND_GENERATION>
+	base_terrain PASTO
+
+	/* Distancia entre jugadores: la de Arabia (en 1v1, cada uno en su lado del mapa). */
+	create_player_lands
+	{
+		terrain_type PASTO_BASE
+		number_of_tiles 2100
+		base_size 15
+		clumping_factor 15
+		other_zone_avoidance_distance 2
+		if MAPSIZE_MINI
+			circle_radius 33 0
+		elseif MAPSIZE_TINY
+			if 2_PLAYER_GAME
+				circle_radius 33 1
+			else
+				circle_radius 34 1
+			endif
+		elseif MAPSIZE_SMALL
+			circle_radius 34 1
+		elseif MAPSIZE_MEDIUM
+			circle_radius 35 2
+		elseif MAPSIZE_NORMAL
+			circle_radius 36 3
+		elseif MAPSIZE_LARGE
+			circle_radius 37 4
+		else
+			circle_radius 38 5
+		endif
+	}
+
+/* ---------------------------------------------------------------- Lomadas */
+
+<ELEVATION_GENERATION>
+	/* La pampa es casi plana: pocas lomadas y bajas, repartidas por igual.
+	   La tierra de cada jugador queda llana (ahi van su laguna y sus bosques). */
+	create_elevation 2
+	{
+		base_terrain PASTO
+		number_of_tiles 900
+		number_of_clumps 14
+		set_scale_by_size
+		enable_balanced_elevation
+	}
+
+<CLIFF_GENERATION>
+	/* Sin acantilados (con la seccion vacia, el juego pone los suyos). */
+	min_number_of_cliffs 0
+	max_number_of_cliffs 0
+
+<TERRAIN_GENERATION>
+	/* --- La tierra de cada jugador recibe un marcador distinto --- */
+
+	create_terrain TIERRA_A
+	{
+		base_terrain PASTO_BASE
+		land_percent 100
+		number_of_clumps 1
+	}
+
+	create_terrain TIERRA_B
+	{
+		base_terrain PASTO_BASE
+		land_percent 100
+		number_of_clumps 1
+	}
+
+	create_terrain TIERRA_C
+	{
+		base_terrain PASTO_BASE
+		land_percent 100
+		number_of_clumps 1
+	}
+
+	create_terrain TIERRA_D
+	{
+		base_terrain PASTO_BASE
+		land_percent 100
+		number_of_clumps 1
+	}
+
+	create_terrain TIERRA_E
+	{
+		base_terrain PASTO_BASE
+		land_percent 100
+		number_of_clumps 1
+	}
+
+	create_terrain TIERRA_F
+	{
+		base_terrain PASTO_BASE
+		land_percent 100
+		number_of_clumps 1
+	}
+
+	create_terrain TIERRA_G
+	{
+		base_terrain PASTO_BASE
+		land_percent 100
+		number_of_clumps 1
+	}
+
+	create_terrain TIERRA_H
+	{
+		base_terrain PASTO_BASE
+		land_percent 100
+		number_of_clumps 1
+	}
+
+	/* --- Una laguna por jugador, con orilla de playa. Mismo tamanyo para todos; el lugar
+	   cambia en cada partida. --- */
+
+	create_terrain ORILLA
+	{
+		base_terrain TIERRA_A
+		number_of_tiles 100
+		number_of_clumps 1
+		set_avoid_player_start_areas 13
+		spacing_to_other_terrain_types 3
+		clumping_factor 30
+	}
+
+	create_terrain ORILLA
+	{
+		base_terrain TIERRA_B
+		number_of_tiles 100
+		number_of_clumps 1
+		set_avoid_player_start_areas 13
+		spacing_to_other_terrain_types 3
+		clumping_factor 30
+	}
+
+	create_terrain ORILLA
+	{
+		base_terrain TIERRA_C
+		number_of_tiles 100
+		number_of_clumps 1
+		set_avoid_player_start_areas 13
+		spacing_to_other_terrain_types 3
+		clumping_factor 30
+	}
+
+	create_terrain ORILLA
+	{
+		base_terrain TIERRA_D
+		number_of_tiles 100
+		number_of_clumps 1
+		set_avoid_player_start_areas 13
+		spacing_to_other_terrain_types 3
+		clumping_factor 30
+	}
+
+	create_terrain ORILLA
+	{
+		base_terrain TIERRA_E
+		number_of_tiles 100
+		number_of_clumps 1
+		set_avoid_player_start_areas 13
+		spacing_to_other_terrain_types 3
+		clumping_factor 30
+	}
+
+	create_terrain ORILLA
+	{
+		base_terrain TIERRA_F
+		number_of_tiles 100
+		number_of_clumps 1
+		set_avoid_player_start_areas 13
+		spacing_to_other_terrain_types 3
+		clumping_factor 30
+	}
+
+	create_terrain ORILLA
+	{
+		base_terrain TIERRA_G
+		number_of_tiles 100
+		number_of_clumps 1
+		set_avoid_player_start_areas 13
+		spacing_to_other_terrain_types 3
+		clumping_factor 30
+	}
+
+	create_terrain ORILLA
+	{
+		base_terrain TIERRA_H
+		number_of_tiles 100
+		number_of_clumps 1
+		set_avoid_player_start_areas 13
+		spacing_to_other_terrain_types 3
+		clumping_factor 30
+	}
+
+	create_terrain LAGUNA
+	{
+		base_terrain ORILLA
+		land_percent 100
+		number_of_clumps 9999
+		spacing_to_other_terrain_types 1
+	}
+
+	/* --- Tres bosques por jugador, de terreno de monte --- */
+
+	create_terrain MONTE
+	{
+		base_terrain TIERRA_A
+		number_of_tiles 210
+		number_of_clumps 3
+		set_avoid_player_start_areas 12
+		spacing_to_other_terrain_types 3
+		clumping_factor 15
+	}
+
+	create_terrain MONTE
+	{
+		base_terrain TIERRA_B
+		number_of_tiles 210
+		number_of_clumps 3
+		set_avoid_player_start_areas 12
+		spacing_to_other_terrain_types 3
+		clumping_factor 15
+	}
+
+	create_terrain MONTE
+	{
+		base_terrain TIERRA_C
+		number_of_tiles 210
+		number_of_clumps 3
+		set_avoid_player_start_areas 12
+		spacing_to_other_terrain_types 3
+		clumping_factor 15
+	}
+
+	create_terrain MONTE
+	{
+		base_terrain TIERRA_D
+		number_of_tiles 210
+		number_of_clumps 3
+		set_avoid_player_start_areas 12
+		spacing_to_other_terrain_types 3
+		clumping_factor 15
+	}
+
+	create_terrain MONTE
+	{
+		base_terrain TIERRA_E
+		number_of_tiles 210
+		number_of_clumps 3
+		set_avoid_player_start_areas 12
+		spacing_to_other_terrain_types 3
+		clumping_factor 15
+	}
+
+	create_terrain MONTE
+	{
+		base_terrain TIERRA_F
+		number_of_tiles 210
+		number_of_clumps 3
+		set_avoid_player_start_areas 12
+		spacing_to_other_terrain_types 3
+		clumping_factor 15
+	}
+
+	create_terrain MONTE
+	{
+		base_terrain TIERRA_G
+		number_of_tiles 210
+		number_of_clumps 3
+		set_avoid_player_start_areas 12
+		spacing_to_other_terrain_types 3
+		clumping_factor 15
+	}
+
+	create_terrain MONTE
+	{
+		base_terrain TIERRA_H
+		number_of_tiles 210
+		number_of_clumps 3
+		set_avoid_player_start_areas 12
+		spacing_to_other_terrain_types 3
+		clumping_factor 15
+	}
+
+	/* --- Los marcadores vuelven a ser pasto (dos pasadas, para no dejar ninguna casilla suelta) --- */
+
+	create_terrain PASTO_BASE
+	{
+		base_terrain TIERRA_A
+		land_percent 100
+		number_of_clumps 9999
+	}
+
+	create_terrain PASTO_BASE
+	{
+		base_terrain TIERRA_B
+		land_percent 100
+		number_of_clumps 9999
+	}
+
+	create_terrain PASTO_BASE
+	{
+		base_terrain TIERRA_C
+		land_percent 100
+		number_of_clumps 9999
+	}
+
+	create_terrain PASTO_BASE
+	{
+		base_terrain TIERRA_D
+		land_percent 100
+		number_of_clumps 9999
+	}
+
+	create_terrain PASTO_BASE
+	{
+		base_terrain TIERRA_E
+		land_percent 100
+		number_of_clumps 9999
+	}
+
+	create_terrain PASTO_BASE
+	{
+		base_terrain TIERRA_F
+		land_percent 100
+		number_of_clumps 9999
+	}
+
+	create_terrain PASTO_BASE
+	{
+		base_terrain TIERRA_G
+		land_percent 100
+		number_of_clumps 9999
+	}
+
+	create_terrain PASTO_BASE
+	{
+		base_terrain TIERRA_H
+		land_percent 100
+		number_of_clumps 9999
+	}
+
+	create_terrain PASTO_BASE
+	{
+		base_terrain TIERRA_A
+		land_percent 100
+		number_of_clumps 9999
+	}
+
+	create_terrain PASTO_BASE
+	{
+		base_terrain TIERRA_B
+		land_percent 100
+		number_of_clumps 9999
+	}
+
+	create_terrain PASTO_BASE
+	{
+		base_terrain TIERRA_C
+		land_percent 100
+		number_of_clumps 9999
+	}
+
+	create_terrain PASTO_BASE
+	{
+		base_terrain TIERRA_D
+		land_percent 100
+		number_of_clumps 9999
+	}
+
+	create_terrain PASTO_BASE
+	{
+		base_terrain TIERRA_E
+		land_percent 100
+		number_of_clumps 9999
+	}
+
+	create_terrain PASTO_BASE
+	{
+		base_terrain TIERRA_F
+		land_percent 100
+		number_of_clumps 9999
+	}
+
+	create_terrain PASTO_BASE
+	{
+		base_terrain TIERRA_G
+		land_percent 100
+		number_of_clumps 9999
+	}
+
+	create_terrain PASTO_BASE
+	{
+		base_terrain TIERRA_H
+		land_percent 100
+		number_of_clumps 9999
+	}
+
+	/* --- Tierra de nadie --- */
+
+	create_terrain MONTE
+	{
+		base_terrain PASTO
+		number_of_tiles 150
+		number_of_clumps 12
+		set_scale_by_size
+		set_avoid_player_start_areas 26
+		spacing_to_other_terrain_types 4
+		clumping_factor 15
+	}
+
+	create_terrain MATORRAL
+	{
+		base_terrain PASTO
+		number_of_tiles 15
+		number_of_clumps 9
+		set_scale_by_size
+		set_avoid_player_start_areas 24
+		spacing_to_other_terrain_types 2
+	}
+
+	/* Colores de la pradera: no cambian el juego, solo el aspecto. */
+	create_terrain PASTO_ALTO
+	{
+		base_terrain PASTO
+		land_percent 10
+		number_of_clumps 30
+		set_scale_by_size
+		spacing_to_other_terrain_types 1
+	}
+
+	create_terrain PASTO_FLORES
+	{
+		base_terrain PASTO
+		land_percent 5
+		number_of_clumps 30
+		set_scale_by_size
+		spacing_to_other_terrain_types 1
+	}
+
+	create_terrain PASTO_SECO
+	{
+		base_terrain PASTO
+		land_percent 3
+		number_of_clumps 16
+		set_scale_by_size
+		spacing_to_other_terrain_types 1
+	}
+
+	create_terrain PASTO_FLORES
+	{
+		base_terrain PASTO_BASE
+		land_percent 6
+		number_of_clumps 8
+		set_scale_by_groups
+		spacing_to_other_terrain_types 1
+	}
+
+/* ---------------------------------------------------------------- Objetos */
+
+<OBJECTS_GENERATION>
+
+	/* --- Inicio de cada jugador --- */
+
+	create_object TOWN_CENTER
+	{
+		set_place_for_every_player
+		group_placement_radius 18
+		min_distance_to_players 0
+		max_distance_to_players 0
+	}
+
+	create_object VILLAGER
+	{
+		set_place_for_every_player
+		min_distance_to_players 6
+		max_distance_to_players 6
+	}
+
+	create_object SCOUT
+	{
+		number_of_objects 1
+		set_place_for_every_player
+		min_distance_to_players 7
+		max_distance_to_players 9
+	}
+
+	/* --- Comida --- */
+
+	create_object FORAGE
+	{
+		number_of_objects 6
+		group_placement_radius 3
+		set_tight_grouping
+		set_gaia_object_only
+		set_place_for_every_player
+		min_distance_to_players 10
+		max_distance_to_players 11
+		min_distance_group_placement 6
+		avoid_forest_zone 2
+	}
+
+	create_object_group VACAS
+	{
+		add_object VACA_A 25
+		add_object VACA_B 25
+		add_object VACA_C 25
+		add_object VACA_D 25
+	}
+
+	create_object VACAS
+	{
+		number_of_objects 4
+		set_loose_grouping
+		set_gaia_object_only
+		set_place_for_every_player
+		min_distance_to_players 7
+		max_distance_to_players 8
+	}
+
+	create_object VACAS
+	{
+		number_of_objects 1
+		number_of_groups 2
+		set_loose_grouping
+		set_gaia_object_only
+		set_place_for_every_player
+		min_distance_to_players 18
+		max_distance_to_players 26
+		min_distance_group_placement 5
+		temp_min_distance_group_placement 12
+		avoid_forest_zone 2
+	}
+
+	create_object BOAR
+	{
+		number_of_objects 1
+		set_gaia_object_only
+		set_place_for_every_player
+		min_distance_to_players 16
+		max_distance_to_players 19
+		min_distance_group_placement 6
+		avoid_forest_zone 2
+	}
+
+	create_object BOAR
+	{
+		number_of_objects 1
+		set_gaia_object_only
+		set_place_for_every_player
+		min_distance_to_players 16
+		max_distance_to_players 19
+		temp_min_distance_group_placement 10
+		min_distance_group_placement 6
+		avoid_forest_zone 2
+	}
+
+	create_object VENADO
+	{
+		number_of_objects 4
+		group_placement_radius 3
+		set_loose_grouping
+		set_gaia_object_only
+		set_place_for_every_player
+		min_distance_to_players 20
+		max_distance_to_players 24
+		min_distance_group_placement 5
+		avoid_forest_zone 2
+	}
+
+	create_object NANDU
+	{
+		number_of_objects 3
+		group_placement_radius 3
+		set_loose_grouping
+		set_gaia_object_only
+		set_place_for_every_player
+		min_distance_to_players 30
+		max_distance_to_players 38
+		min_distance_group_placement 5
+		avoid_forest_zone 2
+	}
+
+	/* --- Oro y piedra --- */
+
+	create_object GOLD
+	{
+		number_of_objects 7
+		group_placement_radius 3
+		set_tight_grouping
+		set_gaia_object_only
+		set_place_for_every_player
+		min_distance_to_players 13
+		max_distance_to_players 15
+		min_distance_group_placement 7
+		avoid_forest_zone 3
+	}
+
+	create_object STONE
+	{
+		number_of_objects 5
+		group_placement_radius 2
+		set_tight_grouping
+		set_gaia_object_only
+		set_place_for_every_player
+		min_distance_to_players 15
+		max_distance_to_players 17
+		min_distance_group_placement 7
+		avoid_forest_zone 3
+	}
+
+	create_object GOLD
+	{
+		number_of_objects 4
+		group_placement_radius 2
+		set_tight_grouping
+		set_gaia_object_only
+		set_place_for_every_player
+		min_distance_to_players 18
+		max_distance_to_players 25
+		min_distance_group_placement 7
+		temp_min_distance_group_placement 15
+		avoid_forest_zone 3
+	}
+
+	create_object GOLD
+	{
+		number_of_objects 4
+		group_placement_radius 2
+		set_tight_grouping
+		set_gaia_object_only
+		set_place_for_every_player
+		min_distance_to_players 24
+		max_distance_to_players 30
+		min_distance_group_placement 7
+		temp_min_distance_group_placement 15
+		avoid_forest_zone 3
+	}
+
+	create_object STONE
+	{
+		number_of_objects 4
+		group_placement_radius 2
+		set_tight_grouping
+		set_gaia_object_only
+		set_place_for_every_player
+		min_distance_to_players 20
+		max_distance_to_players 27
+		min_distance_group_placement 7
+		temp_min_distance_group_placement 15
+		avoid_forest_zone 3
+	}
+
+	/* --- Pesca costera: 3 peces en la laguna de cada jugador, en la orilla que mira a su
+	   centro urbano. Patron de Canals y Border Dispute: un marcador de una casilla por jugador
+	   en el agua mas cercana (find_closest), con el pez encima (second_object). --- */
+
+	create_object MARCA_AGUA
+	{
+		second_object PEZ_COSTERO
+		set_place_for_every_player
+		set_gaia_object_only
+		number_of_objects 3
+		temp_min_distance_group_placement 2
+		find_closest
+		terrain_to_place_on LAGUNA
+	}
+
+	/* --- Tierra de nadie --- */
+
+	create_object RELIC
+	{
+		number_of_objects 5
+		set_gaia_object_only
+		min_distance_to_players 25
+		temp_min_distance_group_placement 20
+		avoid_forest_zone 2
+	}
+
+	create_object YAGUARETE
+	{
+		number_of_objects 2
+		set_gaia_object_only
+		set_place_for_every_player
+		min_distance_to_players 32
+		max_distance_to_players 40
+		avoid_forest_zone 2
+	}
+
+	/* Arboles sueltos: los ombues solitarios de la llanura. */
+	create_object ARBOL_SUELTO
+	{
+		number_of_objects 2
+		set_gaia_object_only
+		set_place_for_every_player
+		min_distance_to_players 8
+		max_distance_to_players 12
+		min_distance_group_placement 2
+		avoid_forest_zone 2
+	}
+
+	create_object ARBOL_SUELTO
+	{
+		number_of_objects 30
+		set_scaling_to_map_size
+		set_gaia_object_only
+		min_distance_to_players 22
+		min_distance_group_placement 3
+		avoid_forest_zone 3
+	}
+
+	/* --- Aspecto (no afecta al juego) --- */
+
+	create_object PLANTA_FLORES
+	{
+		number_of_objects 40
+		set_scaling_to_map_size
+		set_gaia_object_only
+		terrain_to_place_on PASTO_FLORES
+	}
+
+	create_object PLANTA_YUYO
+	{
+		number_of_objects 40
+		set_scaling_to_map_size
+		set_gaia_object_only
+		terrain_to_place_on PASTO_SECO
+	}
+
+	create_object PLANTA_ARBUSTO
+	{
+		number_of_objects 30
+		set_scaling_to_map_size
+		set_gaia_object_only
+		terrain_to_place_on PASTO_ALTO
+		min_distance_to_players 10
+	}
+
+	create_object CARANCHO
+	{
+		number_of_objects 6
+		set_scaling_to_map_size
+		set_gaia_object_only
+	}

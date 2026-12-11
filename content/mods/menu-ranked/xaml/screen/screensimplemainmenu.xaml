@@ -1,0 +1,478 @@
+<local:Age2ScreenSimpleMainMenu
+   x:Name="Page" d:DesignHeight="2160" d:DesignWidth="3840" mc:Ignorable="d"
+   xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+   xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+   xmlns:local="clr-namespace:aoe2wpfg"
+   xmlns:wpfuiCommon="clr-namespace:WPFUI.Common;assembly=WPFUI"
+   xmlns:wpfuiPineCommon="clr-namespace:WPFUI.Pine.Common;assembly=WPFUI"
+   xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+>
+   <!--
+      Mod "Menú ranked" (AoE2 Coaching): menú principal minimalista.
+      Copia modificada de resources/_common/wpfg/screen/screensimplemainmenu.xaml del juego.
+   
+      Reglas que sigue este archivo:
+      - El código del juego (Age2ScreenSimpleMainMenu) conecta cada botón por su x:Name y elige
+        cuál de cada pareja normal/«Disabled» se ve. Están todos los x:Name del original:
+        se movieron o se colapsaron, ninguno se borró.
+      - Solo usa controles, estilos y recursos que ya existen en el juego.
+      - Se mantiene el lienzo fijo de 3840×2160: el juego lo escala entero a la resolución.
+   -->
+   <Page.Resources>
+      <ResourceDictionary>
+
+         <!--mixerLogo (del original, sin cambios)-->
+         <Style x:Key="ButtonMixerLarge" BasedOn="{StaticResource ButtonLarge}" TargetType="local:Age2Button">
+            <Setter Property="NormalBrush" Value="{StaticResource button_mixer_normal}"/>
+            <Setter Property="HoverBrush" Value="{StaticResource button_mixer_hover}"/>
+            <Setter Property="ActiveBrush" Value="{StaticResource button_mixer_active}"/>
+            <Setter Property="DisabledBrush" Value="{StaticResource button_mixer_disable}"/>
+            <Setter Property="ForegroundBrush" Value="Transparent"/>
+
+            <Setter Property="Template">
+               <Setter.Value>
+                  <ControlTemplate TargetType="Button">
+                     <Border Name="Border"
+                        BorderBrush="{StaticResource ControlBorderBrush}"
+                        BorderThickness="3"
+                        >
+                        <Grid>
+                           <Rectangle x:Name="Background" Fill="{Binding Path=NormalBrush, RelativeSource={RelativeSource TemplatedParent}}"/>
+                           <Rectangle Width="180" Height="56" Fill="{StaticResource mixerLogo}" Effect="{StaticResource ControlDropShadow}" />
+
+                           <Rectangle x:Name="Foreground" Fill="{Binding Path=ForegroundBrush, RelativeSource={RelativeSource TemplatedParent}}"/>
+
+                        </Grid>
+                     </Border>
+
+                     <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                           <Setter TargetName="Background" Property="Fill" Value="{Binding Path=HoverBrush, RelativeSource={RelativeSource TemplatedParent}}"/>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                           <Setter TargetName="Background" Property="Fill" Value="{Binding Path=ActiveBrush, RelativeSource={RelativeSource TemplatedParent}}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                           <Setter TargetName="Background" Property="Fill" Value="{Binding Path=DisabledBrush, RelativeSource={RelativeSource TemplatedParent}}"/>
+                           <Setter TargetName="Border" Property="BorderBrush" Value="{StaticResource ControlBorderDisabledBrush}"/>
+                        </Trigger>
+                        <MultiTrigger>
+                           <MultiTrigger.Conditions>
+                              <Condition Property="IsFocused" Value="True"/>
+                              <Condition Property="IsMouseCaptured" Value="False"/>
+                           </MultiTrigger.Conditions>
+                           <Setter TargetName="Background" Property="Fill" Value="{Binding Path=HoverBrush, RelativeSource={RelativeSource TemplatedParent}}"/>
+                        </MultiTrigger>
+                     </ControlTemplate.Triggers>
+                  </ControlTemplate>
+               </Setter.Value>
+            </Setter>
+         </Style>
+
+         <!--MOD: card grande del centro. Mismo estilo (y plantilla) que los botones con imagen del
+             original; solo cambia el tamaño, así el juego encuentra las piezas que espera.-->
+         <Style x:Key="CardPrincipal" BasedOn="{StaticResource ButtonImageMix}" TargetType="local:Age2Button">
+            <Setter Property="Width" Value="1120"/>
+            <Setter Property="Height" Value="1200"/>
+         </Style>
+
+         <!--MOD: card del modo Chronicles (son tres, un poco más estrechas)-->
+         <Style x:Key="CardChronicles" BasedOn="{StaticResource ButtonImageMix}" TargetType="local:Age2Button">
+            <Setter Property="Width" Value="900"/>
+            <Setter Property="Height" Value="1100"/>
+         </Style>
+
+         <!--MOD: botón con icono del riel. Mismo estilo que el engranaje de opciones de la barra
+             superior: el texto no se dibuja (FontSize 1) y el tooltip sale de HelpLocale.-->
+         <Style x:Key="IconoRiel" BasedOn="{StaticResource ButtonImage}" TargetType="local:Age2Button">
+            <Setter Property="Width" Value="112"/>
+            <Setter Property="Height" Value="112"/>
+            <Setter Property="FontSize" Value="1"/>
+            <Setter Property="Background" Value="#B30C0906"/>
+            <!--Capa que el estilo base pinta encima del icono en cada estado-->
+            <Setter Property="NormalBrush" Value="Transparent"/>
+            <Setter Property="HoverBrush" Value="#40F0CF6E"/>
+            <Setter Property="ActiveBrush" Value="#66F0CF6E"/>
+            <Setter Property="DisabledBrush" Value="#990C0906"/>
+         </Style>
+
+         <!--MOD: dibujo vectorial de los iconos (trazados de 24×24 escalados)-->
+         <Style x:Key="TrazoIcono" TargetType="Path">
+            <Setter Property="Width" Value="56"/>
+            <Setter Property="Height" Value="56"/>
+            <Setter Property="Stretch" Value="Uniform"/>
+            <Setter Property="Fill" Value="#FFD9C48E"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="IsHitTestVisible" Value="False"/>
+         </Style>
+
+         <!--MOD: oculta su contenido en modo Chronicles, como hacía el original con la columna de
+             Aprende a jugar / Cooperativas / Un jugador / Multijugador-->
+         <Style x:Key="OcultoEnChronicles" TargetType="Grid">
+            <Style.Triggers>
+               <DataTrigger Value="True" Binding="{Binding IsPaphos, Source={x:Static wpfuiCommon:Settings.Instance}}">
+                  <Setter Property="Visibility" Value="Collapsed" />
+               </DataTrigger>
+            </Style.Triggers>
+         </Style>
+
+      </ResourceDictionary>
+   </Page.Resources>
+
+   <Canvas Width="3840" Height="2160" Background="Transparent">
+
+      <!--Efecto de transición al entrar/salir de la pantalla (del original). Las dos capas de
+          desenfoque que iban bajo la cinta lateral se quitaron: ya no hay cinta.-->
+      <Canvas Width="3840" Height="2160" Background="Transparent">
+         <Canvas.Effect>
+            <local:Age2SwipeEffect
+               SwipeLow="{Binding ElementName=Page,Path=SwipeLow}"
+               SwipeHigh="{Binding ElementName=Page,Path=SwipeHigh}"
+               PixelWidth="3840"
+               PixelHeight="2160"
+               ScreenWidth="{Binding ElementName=Page, Path=ActualWidth}"
+               ScreenHeight="{Binding ElementName=Page, Path=ActualHeight}"
+                  />
+         </Canvas.Effect>
+      </Canvas>
+
+      <!--=====================================================================================
+          RIEL IZQUIERDO (antes «the dlc bar»): arriba el selector AoE II / Return of Rome /
+          Chronicles, abajo los botones secundarios como iconos con tooltip.
+          ======================================================================================-->
+      <Canvas Width="184" Height="2160" Background="Transparent" Canvas.Left="0" x:Name="DlcBarCanvas">
+         <Grid Width="184" Height="2160">
+            <Grid.RowDefinitions>
+               <RowDefinition Height="auto" />
+               <RowDefinition Height="*" />
+               <RowDefinition Height="auto" />
+            </Grid.RowDefinitions>
+
+            <!--Fondo del riel: panel oscuro con filo dorado a la derecha-->
+            <Border Grid.RowSpan="3" Background="#BC0C0906" BorderBrush="#73C9A24A" BorderThickness="0,0,2,0"/>
+
+            <!--La textura de cinta original se conserva (tiene x:Name) pero colapsada-->
+            <Rectangle Grid.RowSpan="3" Fill="Transparent" x:Name="ribbonbar" Visibility="Collapsed"/>
+
+            <!--Selector de variante del juego: mismos botones, más pequeños-->
+            <StackPanel Grid.Row="0" HorizontalAlignment="Center" Margin="0,36,0,0">
+               <local:Age2ButtonSwapGameVariant x:Name="GameVariant_Age2"
+                                                TextLocale="IDS_MPS_AOE_II_DE_TOGGLE"
+                                                SelectedContentMode="2"
+                                                IsGameVariantSelected="True"
+                                                TestKey="Background/ButtonAoE2"
+                                                HelpLocale="IDS_MPS_AOE_II_DE_TOGGLE"
+                                                Width="120" Height="120"
+                                                Background="Transparent"
+                                                wpfuiPineCommon:GroupExtensions.IsEnabledGroupOverride="{x:Static wpfuiPineCommon:GroupControlStatePreference.ConfirmToLeaveForGroupNonHost}"
+                                                Margin="0,8">
+                  <local:Age2ButtonSwapGameVariant.Content>
+                     <Image Source="/resources/aoe2_logo_128.png"/>
+                  </local:Age2ButtonSwapGameVariant.Content>
+               </local:Age2ButtonSwapGameVariant>
+               <local:Age2ButtonSwapGameVariant x:Name="GameVariant_Rome"
+                                                TextLocale="IDS_MPS_RETURN_OF_ROME_TOGGLE"
+                                                SelectedContentMode="1"
+                                                IsGameVariantSelected="False"
+                                                IsGameVariantOwned="False"
+                                                IsGameVariantInstalled="False"
+                                                TestKey="Background/ButtonAoE1"
+                                                HelpLocale="IDS_MPS_RETURN_OF_ROME_TOGGLE"
+                                                GameVariantUnownedLocale="IDS_WARN_POMPEII_MULTIPLAYER_CREATE_DIALOG"
+                                                GameVariantUninstalledLocale="IDS_WARN_POMPEII_NOT_INSTALLED"
+                                                Width="120" Height="120"
+                                                Background="Transparent"
+                                                wpfuiPineCommon:GroupExtensions.IsEnabledGroupOverride="{x:Static wpfuiPineCommon:GroupControlStatePreference.ConfirmToLeaveForGroupNonHost}"
+                                                Margin="0,8">
+                  <local:Age2ButtonSwapGameVariant.Content>
+                     <Image Source="/resources/aoe_logo_128.png"/>
+                  </local:Age2ButtonSwapGameVariant.Content>
+               </local:Age2ButtonSwapGameVariant>
+               <local:Age2ButtonSwapGameVariant x:Name="GameVariant_Age2_Paphos"
+                                                TextLocale="IDS_MPS_AOE_II_DE_PAPHOS_TOGGLE"
+                                                SelectedContentMode="3"
+                                                IsGameVariantSelected="False"
+                                                IsGameVariantOwned="False"
+                                                IsGameVariantInstalled="False"
+                                                TestKey="Background/ButtonAge2Paphos"
+                                                HelpLocale="IDS_MPS_AOE_II_DE_PAPHOS_TOGGLE"
+                                                GameVariantUnownedLocale="IDS_WARN_CHRONICLES_MULTIPLAYER_CREATE_DIALOG"
+                                                GameVariantUninstalledLocale="IDS_WARN_CHRONICLES_NOT_INSTALLED"
+                                                Width="120" Height="120"
+                                                Background="Transparent"
+                                                wpfuiPineCommon:GroupExtensions.IsEnabledGroupOverride="{x:Static wpfuiPineCommon:GroupControlStatePreference.ConfirmToLeaveForGroupNonHost}"
+                                                Margin="0,8">
+                  <local:Age2ButtonSwapGameVariant.Content>
+                     <Image Source="/resources/aoe2_paphos_logo_200.png"/>
+                  </local:Age2ButtonSwapGameVariant.Content>
+               </local:Age2ButtonSwapGameVariant>
+            </StackPanel>
+
+            <!--Botones secundarios. Cada Grid guarda la pareja normal/«Disabled» superpuesta,
+                igual que el original; el juego decide cuál se ve. La ayuda (HelpLocale) es el
+                nombre del botón en vez de la descripción larga; las «Disabled» conservan el
+                aviso de iniciar sesión en Xbox.-->
+            <StackPanel Grid.Row="2" HorizontalAlignment="Center" Margin="0,0,0,40">
+
+               <!--Aprende a jugar (no existe en Chronicles)-->
+               <Grid Margin="0,0,0,20" Style="{StaticResource OcultoEnChronicles}">
+                  <local:Age2Button Style="{StaticResource IconoRiel}" HelpLocale="9503" TextLocale="9503" TestKey="Background/ButtonLearn" x:Name="ButtonLearnDialog"
+                                    wpfuiPineCommon:GroupExtensions.IsEnabledGroupOverride="{x:Static wpfuiPineCommon:GroupControlStatePreference.ConfirmToLeaveForBoth}">
+                     <Path Style="{StaticResource TrazoIcono}" Data="M3,5 C6,3.5 9,3.5 12,5 L12,19 C9,17.5 6,17.5 3,19 Z M21,5 C18,3.5 15,3.5 12,5 L12,19 C15,17.5 18,17.5 21,19 Z"/>
+                  </local:Age2Button>
+                  <local:Age2Button Style="{StaticResource IconoRiel}" HelpLocale="9503" TextLocale="9503" TestKey="Background/ButtonLearnDisabled" x:Name="ButtonLearnDialogDisabled"
+                                    wpfuiPineCommon:GroupExtensions.IsEnabledGroupOverride="{x:Static wpfuiPineCommon:GroupControlStatePreference.ConfirmToLeaveForBoth}">
+                     <Path Style="{StaticResource TrazoIcono}" Data="M3,5 C6,3.5 9,3.5 12,5 L12,19 C9,17.5 6,17.5 3,19 Z M21,5 C18,3.5 15,3.5 12,5 L12,19 C15,17.5 18,17.5 21,19 Z"/>
+                  </local:Age2Button>
+               </Grid>
+
+               <!--Campañas cooperativas (no existe en Chronicles)-->
+               <Grid Margin="0,0,0,20" Style="{StaticResource OcultoEnChronicles}">
+                  <local:Age2Button Style="{StaticResource IconoRiel}" TextLocale="10035" HelpLocale="10035" TestKey="Background/ButtonCoop" x:Name="ButtonCoop"
+                                    wpfuiPineCommon:GroupExtensions.IsEnabledGroupOverride="{x:Static wpfuiPineCommon:GroupControlStatePreference.ConfirmToCreateLobbyIfMembersStillInGame}">
+                     <Path Style="{StaticResource TrazoIcono}" Data="M8,11 A3.5,3.5 0 1 1 8,4 A3.5,3.5 0 0 1 8,11 Z M16,11 A3,3 0 1 1 16,5 A3,3 0 0 1 16,11 Z M1,20 C1,16 4,14 8,14 C12,14 15,16 15,20 Z M16,14 C20,14 23,16 23,20 L17,20 C17,18 16.6,16 16,14 Z"/>
+                  </local:Age2Button>
+                  <local:Age2Button Style="{StaticResource IconoRiel}" TextLocale="10035" HelpLocale="IDS_XBOX_SIGNIN_POPUP_MESSAGE" TestKey="Background/ButtonCoopDisabled" x:Name="ButtonCoopDisabled" ForegroundBrush="{StaticResource button_player_icon_disable}"
+                                    wpfuiPineCommon:GroupExtensions.IsEnabledGroupOverride="{x:Static wpfuiPineCommon:GroupControlStatePreference.ConfirmToCreateLobbyIfMembersStillInGame}">
+                     <Path Style="{StaticResource TrazoIcono}" Data="M8,11 A3.5,3.5 0 1 1 8,4 A3.5,3.5 0 0 1 8,11 Z M16,11 A3,3 0 1 1 16,5 A3,3 0 0 1 16,11 Z M1,20 C1,16 4,14 8,14 C12,14 15,16 15,20 Z M16,14 C20,14 23,16 23,20 L17,20 C17,18 16.6,16 16,14 Z"/>
+                  </local:Age2Button>
+               </Grid>
+
+               <!--Editores-->
+               <Grid Margin="0,0,0,20">
+                  <local:Age2Button Style="{StaticResource IconoRiel}" TextLocale="9256" HelpLocale="9256" TestKey="Background/ButtonEditor" x:Name="ButtonEditor" wpfuiPineCommon:GroupExtensions.IsEnabledGroupOverride="{x:Static wpfuiPineCommon:GroupControlStatePreference.ConfirmToLeaveForBoth}">
+                     <Path Style="{StaticResource TrazoIcono}" Data="M14,3 L21,10 L18,13 L16,11 L7,20 L4,17 L13,8 L11,6 Z"/>
+                  </local:Age2Button>
+                  <local:Age2Button Style="{StaticResource IconoRiel}" TextLocale="9256" HelpLocale="9256" TestKey="Background/ButtonEditorDisabled" x:Name="ButtonEditorDisabled" wpfuiPineCommon:GroupExtensions.IsEnabledGroupOverride="{x:Static wpfuiPineCommon:GroupControlStatePreference.ConfirmToLeaveForBoth}">
+                     <Path Style="{StaticResource TrazoIcono}" Data="M14,3 L21,10 L18,13 L16,11 L7,20 L4,17 L13,8 L11,6 Z"/>
+                  </local:Age2Button>
+               </Grid>
+
+               <!--Mods-->
+               <Grid Margin="0,0,0,20">
+                  <local:Age2Button Style="{StaticResource IconoRiel}" TextLocale="9543" HelpLocale="9543" TestKey="Background/ButtonMods" x:Name="ButtonMods">
+                     <Path Style="{StaticResource TrazoIcono}" Data="M4,8 L8,8 A2.5,2.5 0 1 1 13,8 L17,8 L17,12 A2.5,2.5 0 1 1 17,17 L17,21 L13,21 A2.5,2.5 0 1 0 8,21 L4,21 L4,17 A2.5,2.5 0 1 0 4,12 Z"/>
+                  </local:Age2Button>
+                  <local:Age2Button Style="{StaticResource IconoRiel}" TextLocale="9543" HelpLocale="9543" TestKey="Background/ButtonModsDisabled" x:Name="ButtonModsDisabled" ForegroundBrush="{StaticResource button_player_icon_disable}">
+                     <Path Style="{StaticResource TrazoIcono}" Data="M4,8 L8,8 A2.5,2.5 0 1 1 13,8 L17,8 L17,12 A2.5,2.5 0 1 1 17,17 L17,21 L13,21 A2.5,2.5 0 1 0 8,21 L4,21 L4,17 A2.5,2.5 0 1 0 4,12 Z"/>
+                  </local:Age2Button>
+               </Grid>
+
+               <!--Más contenido, con su cartel «NUEVO» (MoreContentNewPanel) en la esquina-->
+               <Grid Margin="0,0,0,20" x:Name="ButtonMoreContentContainer">
+                  <local:Age2Button Style="{StaticResource IconoRiel}" TextLocale="IDS_MORE_CONTENT" HelpLocale="IDS_MORE_CONTENT" TestKey="Background/ButtonMoreContent" x:Name="ButtonMoreContent">
+                     <Path Style="{StaticResource TrazoIcono}" Data="M12,2 L15,8.5 L22,9.3 L16.8,14.1 L18.3,21.1 L12,17.6 L5.7,21.1 L7.2,14.1 L2,9.3 L9,8.5 Z"/>
+                  </local:Age2Button>
+                  <Canvas x:Name="MoreContentNewPanel" ClipToBounds="False" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-14,-14,0" IsHitTestVisible="False">
+                     <Border Background="#EB0000" CornerRadius="4" Canvas.Right="0">
+                        <Border.Effect>
+                           <DropShadowEffect BlurRadius="2" ShadowDepth="3"
+                                             Color="Black" Opacity="0.44" />
+                        </Border.Effect>
+                        <local:Age2TextBlock TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="20" FontWeight="Bold" TextLocale="10710" Padding="6,2" />
+                     </Border>
+                  </Canvas>
+               </Grid>
+
+               <!--Separador fino antes de Salir-->
+               <Rectangle Width="80" Height="2" Fill="#66C9A24A" Margin="0,4,0,24"/>
+
+               <!--Salir: mismo botón, icono en tono rojizo para distinguirlo-->
+               <Grid>
+                  <local:Age2Button Style="{StaticResource IconoRiel}" TextLocale="9207" HelpLocale="9207" TestKey="Background/ButtonExit" x:Name="ButtonExit">
+                     <Path Style="{StaticResource TrazoIcono}" Fill="#FFE08A7A" Data="M11,2 L13,2 L13,12 L11,12 Z M6.3,5.3 L7.7,6.7 A7,7 0 1 0 16.3,6.7 L17.7,5.3 A9,9 0 1 1 6.3,5.3 Z"/>
+                  </local:Age2Button>
+               </Grid>
+            </StackPanel>
+         </Grid>
+      </Canvas>
+
+      <!--=====================================================================================
+          ZONA CENTRAL (antes «the ribbon»): logo pequeño arriba a la izquierda, las cards
+          Multijugador / Un jugador centradas y la versión abajo.
+          ======================================================================================-->
+      <Canvas Width="3656" Height="2160" Canvas.Left="184" Background="Transparent" x:Name="RibbonCanvas">
+         <Grid Width="3656" Height="2160">
+            <Grid.RowDefinitions>
+               <RowDefinition Height="500" />
+               <RowDefinition Height="auto" />
+               <RowDefinition Height="*" />
+               <RowDefinition Height="auto" />
+            </Grid.RowDefinitions>
+
+            <!--La textura de cinta original se conserva (tiene x:Name) pero colapsada-->
+            <Rectangle Grid.RowSpan="4" Fill="Transparent" x:Name="ribbon" Visibility="Collapsed"/>
+
+            <!--Logo del juego (el del original, reducido)-->
+            <Viewbox Grid.Row="0" Width="620" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="72,40,0,0">
+               <ContentControl Style="{StaticResource MainMenuLogo}" Focusable="False" />
+            </Viewbox>
+
+            <!--Cards de Chronicles (solo visibles en ese modo, como en el original)-->
+            <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Center">
+               <StackPanel.Style>
+                  <Style TargetType="StackPanel">
+                     <Setter Property="Visibility" Value="Collapsed" />
+                     <Style.Triggers>
+                        <DataTrigger Value="True" Binding="{Binding IsPaphos, Source={x:Static wpfuiCommon:Settings.Instance}}">
+                           <Setter Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                     </Style.Triggers>
+                  </Style>
+               </StackPanel.Style>
+
+               <Grid Margin="0,0,48,0">
+                  <local:Age2Button
+                     x:Name="PaphosButtonMultiplayer"
+                     ToolTipService.ShowOnDisabled="True" Style="{StaticResource CardChronicles}"
+                     HelpLocale="9203" TextLocale="9203" TestKey="Background/PaphosButtonMultiplayer"
+                     ImageString="/resources/simplemainmenu/ant_button_image_multiplayer.png"
+                     wpfuiPineCommon:GroupExtensions.IsEnabledGroupOverride="{x:Static wpfuiPineCommon:GroupControlStatePreference.ConfirmToLeaveForGroupNonHost}"
+                  />
+                  <local:Age2Button
+                     x:Name="PaphosButtonMultiplayerDisabled"
+                     Style="{StaticResource CardChronicles}"
+                     HelpLocale="IDS_XBOX_SIGNIN_POPUP_MESSAGE" TextLocale="9203" TestKey="Background/PaphosButtonMultiplayerDisabled"
+                     ImageString="/resources/simplemainmenu/ant_button_image_multiplayer.png"
+                     ForegroundBrush="{StaticResource button_player_icon_disable}"
+                     wpfuiPineCommon:GroupExtensions.IsEnabledGroupOverride="{x:Static wpfuiPineCommon:GroupControlStatePreference.ConfirmToLeaveForGroupNonHost}"
+                  />
+               </Grid>
+
+               <Grid Margin="0,0,48,0">
+                  <local:Age2Button
+                     x:Name="PaphosButtonSingleplayerDialog"
+                     Style="{StaticResource CardChronicles}"
+                     HelpLocale="9202" TextLocale="9202" TestKey="Background/PaphosButtonSingleplayer"
+                     ImageString="/resources/simplemainmenu/ant_button_image_singleplayer.png"
+                     wpfuiPineCommon:GroupExtensions.IsEnabledGroupOverride="{x:Static wpfuiPineCommon:GroupControlStatePreference.ConfirmToLeaveForBoth}"
+                  />
+                  <local:Age2Button
+                     x:Name="PaphosButtonSingleplayerDisabled"
+                     Style="{StaticResource CardChronicles}"
+                     HelpLocale="IDS_XBOX_SIGNIN_POPUP_MESSAGE" TextLocale="9202" TestKey="Background/PaphosButtonSingleplayerDisabled"
+                     ImageString="/resources/simplemainmenu/ant_button_image_singleplayer.png"
+                     ForegroundBrush="{StaticResource button_player_icon_disable}"
+                     wpfuiPineCommon:GroupExtensions.IsEnabledGroupOverride="{x:Static wpfuiPineCommon:GroupControlStatePreference.ConfirmToLeaveForBoth}"
+                  />
+               </Grid>
+
+               <Grid>
+                  <local:Age2Button
+                     x:Name="PaphosButtonGrandCampaign"
+                     Style="{StaticResource CardChronicles}"
+                     HelpLocale="IDS_PAPHOS_GRAND_CAMPAIGN" TextLocale="IDS_PAPHOS_GRAND_CAMPAIGN" TestKey="Background/PaphosButtonGrandCampaign"
+                     ImageString="/resources/simplemainmenu/ant_button_image_grand_campaign.png"
+                     wpfuiPineCommon:GroupExtensions.IsEnabledGroupOverride="{x:Static wpfuiPineCommon:GroupControlStatePreference.ConfirmToLeaveForBoth}"
+                  />
+               </Grid>
+            </StackPanel>
+
+            <!--Cards principales de AoE II / Return of Rome: Multijugador (ranked) y Un jugador
+                (escaramuza). Ocultas en Chronicles, como en el original.-->
+            <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Center">
+               <StackPanel.Style>
+                  <Style TargetType="StackPanel">
+                     <Style.Triggers>
+                        <DataTrigger Value="True" Binding="{Binding IsPaphos, Source={x:Static wpfuiCommon:Settings.Instance}}">
+                           <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                     </Style.Triggers>
+                  </Style>
+               </StackPanel.Style>
+
+               <Grid Margin="0,0,96,0">
+                  <local:Age2Button
+                      Style="{StaticResource CardPrincipal}"
+                      ToolTipService.ShowOnDisabled="True"
+                      HelpLocale="9203"
+                      TextLocale="9203"
+                      TestKey="Background/ButtonMultiplayer"
+                      x:Name="ButtonMultiplayer"
+                      ImageString="/resources/simplemainmenu/button_image_ranked.png"
+                      wpfuiPineCommon:GroupExtensions.IsEnabledGroupOverride="{x:Static wpfuiPineCommon:GroupControlStatePreference.ConfirmToLeaveForGroupNonHost}"
+                  />
+                  <local:Age2Button
+                      Style="{StaticResource CardPrincipal}"
+                      HelpLocale="IDS_XBOX_SIGNIN_POPUP_MESSAGE"
+                      TextLocale="9203"
+                      TestKey="Background/ButtonMultiplayerDisabled"
+                      x:Name="ButtonMultiplayerDisabled"
+                      ImageString="/resources/simplemainmenu/button_image_ranked.png"
+                      ForegroundBrush="{StaticResource button_player_icon_disable}"
+                      wpfuiPineCommon:GroupExtensions.IsEnabledGroupOverride="{x:Static wpfuiPineCommon:GroupControlStatePreference.ConfirmToLeaveForGroupNonHost}"
+                  />
+               </Grid>
+
+               <Grid>
+                  <local:Age2Button Style="{StaticResource CardPrincipal}" HelpLocale="9202" TextLocale="9202" TestKey="Background/ButtonSingleplayer" x:Name="ButtonSingleplayerDialog" ImageString="/resources/simplemainmenu/button_image_skirmish.png"
+                                    wpfuiPineCommon:GroupExtensions.IsEnabledGroupOverride="{x:Static wpfuiPineCommon:GroupControlStatePreference.ConfirmToLeaveForBoth}" />
+                  <local:Age2Button Style="{StaticResource CardPrincipal}" HelpLocale="IDS_XBOX_SIGNIN_POPUP_MESSAGE" TextLocale="9202" TestKey="Background/ButtonSingleplayerDisabled" x:Name="ButtonSingleplayerDisabled" ImageString="/resources/simplemainmenu/button_image_skirmish.png" ForegroundBrush="{StaticResource button_player_icon_disable}"
+                                    wpfuiPineCommon:GroupExtensions.IsEnabledGroupOverride="{x:Static wpfuiPineCommon:GroupControlStatePreference.ConfirmToLeaveForBoth}" />
+               </Grid>
+            </StackPanel>
+
+            <!--Versión del juego: pequeña y discreta, abajo a la derecha-->
+            <local:Age2TextBlockDynamic Grid.Row="3" Foreground="#99FFFFFF" FontSize="26" Effect="{StaticResource ControlDropShadow}" MaxWidth="1400" Margin="0,0,40,20" HorizontalAlignment="Right" x:Name="BuildLabel" TextAlignment="Right"/>
+         </Grid>
+      </Canvas>
+
+      <!--=====================================================================================
+          Todo lo de aquí abajo es del original, sin cambios.
+          ======================================================================================-->
+
+      <!--Barra superior (perfil, nombre, opciones...): su estilo está en panel/panelplayerlogin.xaml-->
+      <local:Age2Frame x:Name="PanelPlayerLogin" Focusable="False" Height="2160" Width="3840" Source=".\..\panel\panelplayerlogin.xaml" />
+
+      <!--the events panel-->
+      <local:Age2Frame x:Name="PanelEvents" Focusable="False" Height="2160" Width="3840" Source=".\..\panel\panelevents.xaml" />
+
+      <Grid Width="3840" Height="2160">
+         <local:Age2Button x:Name="ButtonPurchase" Width="1000" Height="185" Margin="0,20,0,0" Style="{StaticResource ButtonImage}" HorizontalAlignment="Center" VerticalAlignment="Top" HelpLocale="IDS_PURCHASE_GAME_TOOLTIP">
+            <Grid>
+               <Image Source="/resources/simplemainmenu/button_purchase.png"/>
+
+               <Grid Effect="{StaticResource ControlDropShadow}" Background="Transparent">
+                  <Grid.RowDefinitions>
+                     <RowDefinition Height="4*"/>
+                     <RowDefinition Height="Auto"/>
+                     <RowDefinition Height="3*"/>
+                  </Grid.RowDefinitions>
+
+                  <local:Age2TextBlock
+                  Grid.Row="1"
+                  Width="600"
+                  x:Name="textblock"
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Bottom"
+                  TextLocale="IDS_PURCHASE_GAME_BUTTON"
+                  Style="{StaticResource TextBlockButtonBig}"
+                  Foreground="{StaticResource ButtonForegroundBrush}"
+                  TextWrapping="Wrap"
+                  TextAlignment="Center"
+                           />
+               </Grid>
+            </Grid>
+         </local:Age2Button>
+      </Grid>
+
+      <!--MOD: anuncios de DLC ocultos. El Grid «Carousel» sigue existiendo (el juego lo
+          rellena por nombre), pero dentro de un contenedor colapsado.-->
+      <Grid Visibility="Collapsed">
+         <Grid x:Name="Carousel" Canvas.Right="32" Canvas.Bottom="180" />
+      </Grid>
+
+        <!--textblocks build and debug-->
+      <local:Age2TextBlockDynamic Foreground="#000000" Canvas.Left="2990" Canvas.Top="183" Height="300" Width="840" x:Name="RLModeLabel"/>
+      <local:Age2TextBlockDynamic Foreground="#000000" Canvas.Left="1214" Canvas.Top="10" Height="718" Width="1336" x:Name="DebugTextLabel" Visibility="Hidden" TextWrapping="Wrap" TextAlignment="Center"/>
+      <local:Age2TextBlockDynamic Foreground="#FFFFFF" Canvas.Left="2305" Canvas.Top="2115" FontWeight="Bold" Effect="{StaticResource ControlDropShadow}"  Height="60" Width="1500" x:Name="BuildLabel2" TextAlignment="Center"/>
+      <local:Age2TextBlockDynamic Foreground="#000000" Canvas.Left="2850" Canvas.Top="1900" Height="300" Width="1000"  x:Name="BetaBuildLabel" Visibility="Hidden"/>
+      <local:Age2TextBlockDynamic Foreground="#DE0202" Canvas.Left="2305" FontWeight="Bold" Canvas.Top="2000" Height="60" Width="1500" x:Name="TamperingLabel" TextAlignment="Center" Effect="{StaticResource ControlDropShadow}"/>
+      <Border Background="#80000000" Canvas.Left="2525" Canvas.Top="1750" Height="400" Width="1300" x:Name="BetaDisclaimerTextBox" Effect="{StaticResource ControlDropShadowBig}"  Visibility="Hidden">
+         <local:Age2TextBlock Margin="16" Foreground="#FFFFFF" Style="{StaticResource TextBlockFontBMed}" FontWeight="Bold" TextWrapping="Wrap" TextAlignment="Left" TextLocale="IDS_BETA_DISCLAIMER_MESSAGE"/>
+      </Border>
+   </Canvas>
+
+</local:Age2ScreenSimpleMainMenu>

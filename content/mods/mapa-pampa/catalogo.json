@@ -1,0 +1,15 @@
+{
+  "_comentario": "Ficha del mod en el catálogo de AoE2C (content/catalogo.py). Sube 'version' cada vez que cambie el mod: así el panel ofrece actualizarlo. 'titulo' es el Title de info.json (el nombre que muestra el juego).",
+  "id": "mapa-pampa",
+  "version": "1.0.0",
+  "app_minima": "1.0.0",
+  "titulo": "Mapa Pampa",
+  "nombre": {
+    "es": "Mapa Pampa",
+    "en": "Pampa map"
+  },
+  "descripcion": {
+    "es": "Mapa abierto al estilo Arabia, ambientado en la pampa argentina: llanura, lagunas, vacas y ñandúes. Elígelo como Pampa en los mapas personalizados; todos los jugadores de la sala necesitan el mod.",
+    "en": "Open, Arabia-style map set in the Argentine pampas: plains, lagoons, cows and rheas. Pick it as Pampa under custom maps; every player in the lobby needs the mod."
+  }
+}

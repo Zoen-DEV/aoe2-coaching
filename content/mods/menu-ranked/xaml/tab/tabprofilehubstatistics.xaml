@@ -1,0 +1,253 @@
+<local:Age2TabProfileHubStatistics
+   d:DesignHeight="2160"
+   d:DesignWidth="3840"
+   mc:Ignorable="d"
+   xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+   xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+   xmlns:local="clr-namespace:aoe2wpfg"
+   xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+   <!--
+      Mod "Menú ranked" (AoE2 Coaching): pestaña Estadísticas del perfil.
+      Copia modificada de resources/_common/wpfg/tab/tabprofilehubstatistics.xaml del juego.
+
+      - Mismos x:Name y mismo hueco (2400×1595). El juego rellena la tabla (ListBoxStats) y las
+        líneas de estadísticas; aquí solo cambia cómo se dibujan.
+      - Cada línea de estadísticas llega del juego como un único texto («Victorias totales: 54»),
+        así que no se puede separar en etiqueta y número.
+   -->
+   <Canvas Height="2160" Width="3840" Opacity="{Binding Path=Alpha, RelativeSource={RelativeSource AncestorType={x:Type local:Age2Tab}}}">
+      <Grid Width="2400" Height="1595">
+         <Grid.Resources>
+            <FontFamily x:Key="FuenteTitulo">pack://application:,,,/Fonts/#Cinzel</FontFamily>
+            <FontFamily x:Key="FuenteTexto">pack://application:,,,/Fonts/#Segoe UI</FontFamily>
+
+            <!--Títulos de sección: Cinzel dorado-->
+            <Style x:Key="TituloSeccion" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource TextBlockHeading}">
+               <Setter Property="FontFamily" Value="{StaticResource FuenteTitulo}"/>
+               <Setter Property="FontSize" Value="46"/>
+               <Setter Property="Foreground" Value="#FFD2AA6C"/>
+               <Setter Property="VerticalAlignment" Value="Center"/>
+            </Style>
+            <!--Cabeceras de columna y de recuadro: pequeñas y apagadas-->
+            <Style x:Key="Cabecera" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource TextBlockGreyMed}">
+               <Setter Property="FontFamily" Value="{StaticResource FuenteTexto}"/>
+               <Setter Property="FontSize" Value="24"/>
+               <Setter Property="FontWeight" Value="SemiBold"/>
+               <Setter Property="Foreground" Value="#FF968B7B"/>
+               <Setter Property="VerticalAlignment" Value="Center"/>
+            </Style>
+            <!--Celdas de la tabla y líneas de estadísticas-->
+            <Style x:Key="Celda" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource TextBlockGreyMed}">
+               <Setter Property="FontFamily" Value="{StaticResource FuenteTexto}"/>
+               <Setter Property="FontSize" Value="32"/>
+               <Setter Property="FontWeight" Value="Normal"/>
+               <Setter Property="Foreground" Value="#FFF1EBE0"/>
+               <Setter Property="VerticalAlignment" Value="Center"/>
+            </Style>
+            <Style x:Key="Linea" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource TextBlockGreyMed}">
+               <Setter Property="FontFamily" Value="{StaticResource FuenteTexto}"/>
+               <Setter Property="FontSize" Value="30"/>
+               <Setter Property="FontWeight" Value="Normal"/>
+               <Setter Property="Foreground" Value="#FFC2B7A5"/>
+               <Setter Property="Margin" Value="0,12,0,12"/>
+            </Style>
+            <!--Separador fino entre líneas de un recuadro-->
+            <Style x:Key="FilaLinea" TargetType="Border">
+               <Setter Property="BorderBrush" Value="#1AECD6B2"/>
+               <Setter Property="BorderThickness" Value="0,0,0,2"/>
+            </Style>
+         </Grid.Resources>
+
+         <Grid Margin="64,40,64,40">
+            <Grid.RowDefinitions>
+               <RowDefinition Height="auto"/>
+               <RowDefinition Height="auto"/>
+               <RowDefinition Height="560"/>
+               <RowDefinition Height="auto"/>
+               <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <!--Título «Posición actual» con una línea dorada que se apaga-->
+            <Grid Grid.Row="0" Margin="0,0,0,28">
+               <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="auto"/>
+                  <ColumnDefinition Width="*"/>
+               </Grid.ColumnDefinitions>
+               <local:Age2TextBlock Grid.Column="0" Style="{StaticResource TituloSeccion}" TextLocale="9061"/>
+               <Rectangle Grid.Column="1" Height="2" Margin="32,0,0,0" VerticalAlignment="Center">
+                  <Rectangle.Fill>
+                     <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                        <GradientStop Color="#80D2AA6C" Offset="0"/>
+                        <GradientStop Color="#00D2AA6C" Offset="1"/>
+                     </LinearGradientBrush>
+                  </Rectangle.Fill>
+               </Rectangle>
+            </Grid>
+
+            <!--Cabecera de la tabla. «ELO» y «#» en vez de «Clasificación» / «Punt.»: en español
+                el juego tiene esos dos textos cruzados.-->
+            <Border Grid.Row="1" Background="#FF1B1814" BorderBrush="#33ECD6B2" BorderThickness="2,2,2,2" Padding="36,0,36,0" Height="84">
+               <Grid>
+                  <Grid.ColumnDefinitions>
+                     <ColumnDefinition Width="2*"/>
+                     <ColumnDefinition Width="*"/>
+                     <ColumnDefinition Width="*"/>
+                     <ColumnDefinition Width="*"/>
+                     <ColumnDefinition Width="*"/>
+                     <ColumnDefinition Width="*"/>
+                  </Grid.ColumnDefinitions>
+                  <local:Age2TextBlock Grid.Column="0" Style="{StaticResource Cabecera}" HorizontalAlignment="Left"  TextLocale="170007"/>
+                  <TextBlock           Grid.Column="1" Style="{StaticResource Cabecera}" HorizontalAlignment="Right" Text="ELO"/>
+                  <TextBlock           Grid.Column="2" Style="{StaticResource Cabecera}" HorizontalAlignment="Right" Text="#" Margin="0,0,60,0"/>
+                  <local:Age2TextBlock Grid.Column="3" Style="{StaticResource Cabecera}" HorizontalAlignment="Right" TextLocale="9062"/>
+                  <local:Age2TextBlock Grid.Column="4" Style="{StaticResource Cabecera}" HorizontalAlignment="Right" TextLocale="9063"/>
+                  <local:Age2TextBlock Grid.Column="5" Style="{StaticResource Cabecera}" HorizontalAlignment="Right" TextLocale="300097"/>
+               </Grid>
+            </Border>
+
+            <!--Filas de la tabla (las rellena el juego)-->
+            <Border Grid.Row="2" Background="#FF1B1814" BorderBrush="#33ECD6B2" BorderThickness="2,0,2,2">
+               <Grid x:Name="GridListBox">
+                  <local:Age2ListBox
+                                 x:Name="ListBoxStats"
+                                 ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                 Height="556" IsTabStop="False" Focusable="False"
+                                 Width="{Binding ElementName=GridListBox, Path=Width}"
+                                 >
+                     <ListBox.ItemContainerStyle>
+                        <Style TargetType="{x:Type ListBoxItem}">
+                           <Setter Property="IsEnabled" Value="{Binding Enabled}"/>
+                           <Setter Property="IsTabStop"    Value="False"/>
+                           <Setter Property="Focusable"    Value="False"/>
+                           <!--MOD: fila sin cebra ni selección; línea fina abajo y realce al pasar el ratón-->
+                           <Setter Property="Template">
+                              <Setter.Value>
+                                 <ControlTemplate TargetType="ListBoxItem">
+                                    <Border Name="Border" Background="Transparent" BorderBrush="#1AECD6B2" BorderThickness="0,0,0,2" Padding="36,0,36,0">
+                                       <Border Name="BorderSelection" Background="Transparent">
+                                          <ContentPresenter />
+                                       </Border>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                       <Trigger Property="IsMouseOver" Value="true">
+                                          <Setter TargetName="Border" Property="Background" Value="#FF25211B"/>
+                                       </Trigger>
+                                    </ControlTemplate.Triggers>
+                                 </ControlTemplate>
+                              </Setter.Value>
+                           </Setter>
+                        </Style>
+                     </ListBox.ItemContainerStyle>
+
+                     <ListBox.ItemTemplate>
+                        <DataTemplate>
+                           <StackPanel x:Name="Fila">
+                              <Grid HorizontalAlignment="Stretch" Height="88">
+                                 <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="2*"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                 </Grid.ColumnDefinitions>
+                                 <local:Age2TextBlock  Grid.Column="0" Style="{StaticResource Celda}" HorizontalAlignment="Left"  Text="{Binding Data0}" x:Name="TextBlockBoardName0"/>
+                                 <!--ELO resaltado en dorado-->
+                                 <local:Age2TextBlock  Grid.Column="1" Style="{StaticResource Celda}" HorizontalAlignment="Right" Text="{Binding Data1}" x:Name="TextBlockRating0"
+                                                       Foreground="#FFE9C992" FontWeight="Bold" FontSize="36"/>
+                                 <Grid Grid.Column="2">
+                                    <Grid.ColumnDefinitions>
+                                       <ColumnDefinition Width="*"/>
+                                       <ColumnDefinition Width="60"/>
+                                    </Grid.ColumnDefinitions>
+                                    <local:Age2TextBlock  Grid.Column="0" Style="{StaticResource Celda}" HorizontalAlignment="Right" Text="{Binding Data2}" x:Name="TextBlockRank0"/>
+                                    <Rectangle            Grid.Column="1" Width="44" Height="44" Margin="10,0,6,0" x:Name="MedalImage"/>
+                                 </Grid>
+                                 <local:Age2TextBlock  Grid.Column="3" Style="{StaticResource Celda}" HorizontalAlignment="Right" Text="{Binding Data3}" x:Name="TextBlockWins0"/>
+                                 <local:Age2TextBlock  Grid.Column="4" Style="{StaticResource Celda}" HorizontalAlignment="Right" Text="{Binding Data4}" x:Name="TextBlockLoses0"/>
+                                 <local:Age2TextBlock  Grid.Column="5" Style="{StaticResource Celda}" HorizontalAlignment="Right" Text="{Binding Data5}" x:Name="TextBlockWinPercent0"/>
+                              </Grid>
+                           </StackPanel>
+
+                           <DataTemplate.Triggers>
+                              <!--Medallas del top 3 (del original)-->
+                              <DataTrigger Binding="{Binding Data2}" Value="#1">
+                                 <Setter TargetName="MedalImage" Property="Fill" Value="{StaticResource icon_medal_gold}"/>
+                              </DataTrigger>
+                              <DataTrigger Binding="{Binding Data2}" Value="#2">
+                                 <Setter TargetName="MedalImage" Property="Fill" Value="{StaticResource icon_medal_silver}"/>
+                              </DataTrigger>
+                              <DataTrigger Binding="{Binding Data2 }" Value="#3">
+                                 <Setter TargetName="MedalImage" Property="Fill" Value="{StaticResource icon_medal_bronze}"/>
+                              </DataTrigger>
+                              <!--MOD: modos sin posición (nunca jugados en clasificatoria) se atenúan-->
+                              <DataTrigger Binding="{Binding Data2}" Value="---">
+                                 <Setter TargetName="Fila" Property="Opacity" Value="0.45"/>
+                              </DataTrigger>
+                           </DataTemplate.Triggers>
+                        </DataTemplate>
+                     </ListBox.ItemTemplate>
+                  </local:Age2ListBox>
+               </Grid>
+            </Border>
+
+            <!--Título «Estadísticas del jugador»-->
+            <Grid Grid.Row="3" Margin="0,56,0,28">
+               <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="auto"/>
+                  <ColumnDefinition Width="*"/>
+               </Grid.ColumnDefinitions>
+               <local:Age2TextBlock Grid.Column="0" Style="{StaticResource TituloSeccion}" TextLocale="300567"/>
+               <Rectangle Grid.Column="1" Height="2" Margin="32,0,0,0" VerticalAlignment="Center">
+                  <Rectangle.Fill>
+                     <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                        <GradientStop Color="#80D2AA6C" Offset="0"/>
+                        <GradientStop Color="#00D2AA6C" Offset="1"/>
+                     </LinearGradientBrush>
+                  </Rectangle.Fill>
+               </Rectangle>
+            </Grid>
+
+            <!--Dos recuadros: General y Campañas-->
+            <Grid Grid.Row="4">
+               <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="32"/>
+                  <ColumnDefinition Width="*"/>
+               </Grid.ColumnDefinitions>
+
+               <Border Grid.Column="0" Background="#FF1B1814" BorderBrush="#1AECD6B2" BorderThickness="2" Padding="36,28,36,20" VerticalAlignment="Top">
+                  <StackPanel>
+                     <local:Age2TextBlock Style="{StaticResource Cabecera}" TextLocale="300568" Margin="0,0,0,12"/>
+                     <Border Style="{StaticResource FilaLinea}"><local:Age2TextBlock Style="{StaticResource Linea}" x:Name="TextBlockHighestRank"/></Border>
+                     <Border Style="{StaticResource FilaLinea}"><local:Age2TextBlock Style="{StaticResource Linea}" x:Name="TextBlockRankWins"/></Border>
+                     <Border Style="{StaticResource FilaLinea}"><local:Age2TextBlock Style="{StaticResource Linea}" x:Name="TextBlockRankGames"/></Border>
+                     <Border Style="{StaticResource FilaLinea}"><local:Age2TextBlock Style="{StaticResource Linea}" x:Name="TextBlockTotalWins"/></Border>
+                     <Border Style="{StaticResource FilaLinea}"><local:Age2TextBlock Style="{StaticResource Linea}" x:Name="TextBlockTotalGames"/></Border>
+                     <Border Style="{StaticResource FilaLinea}"><local:Age2TextBlock Style="{StaticResource Linea}" x:Name="TextBlockBestCiv"/></Border>
+                     <local:Age2TextBlock Style="{StaticResource Linea}" x:Name="TextBlockBestMode"/>
+                  </StackPanel>
+               </Border>
+
+               <Border Grid.Column="2" Background="#FF1B1814" BorderBrush="#1AECD6B2" BorderThickness="2" Padding="36,28,36,20" VerticalAlignment="Top">
+                  <StackPanel>
+                     <local:Age2TextBlock Style="{StaticResource Cabecera}" TextLocale="300569" Margin="0,0,0,12"/>
+                     <Border Style="{StaticResource FilaLinea}"><local:Age2TextBlock Style="{StaticResource Linea}" x:Name="TextBlockCompletion"/></Border>
+                     <Border Style="{StaticResource FilaLinea}"><local:Age2TextBlock Style="{StaticResource Linea}" x:Name="TextBlockStandard"/></Border>
+                     <Border Style="{StaticResource FilaLinea}"><local:Age2TextBlock Style="{StaticResource Linea}" x:Name="TextBlockModerate"/></Border>
+                     <local:Age2TextBlock Style="{StaticResource Linea}" x:Name="TextBlockHard"/>
+                  </StackPanel>
+               </Border>
+            </Grid>
+         </Grid>
+
+         <!--Cargando (del original)-->
+         <Grid x:Name="GridLoading" Visibility="Visible">
+            <Rectangle Fill="#88000000"/>
+            <local:Age2BusyAnimation Width="800" Height="800" Style="{StaticResource BusyAnimationStyle}"/>
+         </Grid>
+      </Grid>
+   </Canvas>
+</local:Age2TabProfileHubStatistics>

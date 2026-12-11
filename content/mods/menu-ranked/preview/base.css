@@ -1,0 +1,75 @@
+/* Maquetas del menú principal (solo visual). El escenario mide 1920×1080 = la mitad de
+   la superficie de diseño del juego (3840×2160) y se escala entero, como hace el juego. */
+:root {
+  --oro: #c9a24a;
+  --oro-vivo: #f0cf6e;
+  --crema: #f3e3b5;
+  --rojo: #7d1010;
+  --rojo-hover: #a3161a;
+  --panel: rgba(12, 9, 6, .74);
+  --panel-claro: rgba(12, 9, 6, .55);
+  --juego: "C:/Program Files (x86)/Steam/steamapps/common/AoE2DE/resources/_common/wpfg/resources";
+}
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; background: #0b0906; overflow: hidden; font-family: "Trajan Pro", "Cinzel", Georgia, serif; color: var(--crema); }
+.marco { position: fixed; inset: 0; display: grid; place-items: center; }
+.escenario {
+  width: 1920px; height: 1080px; position: relative; overflow: hidden; transform-origin: center;
+  background: #2a2117 url("file:///C:/Program%20Files%20(x86)/Steam/steamapps/common/AoE2DE/resources/_common/wpfg/resources/mainmenu/mainmenu_bg.jpg") center/cover;
+}
+.velo { position: absolute; inset: 0; background: radial-gradient(ellipse at center, rgba(0,0,0,.15), rgba(0,0,0,.55)); }
+
+/* Barra superior: mismos elementos que panelplayerlogin.xaml, solo restilizados */
+.barra { position: absolute; top: 14px; right: 14px; display: flex; align-items: center; gap: 10px;
+  background: var(--panel); border: 1px solid rgba(201,162,74,.55); padding: 8px 14px 8px 8px; }
+.barra .mini { width: 42px; height: 42px; display: grid; place-items: center; border: 1px solid rgba(201,162,74,.5); background: rgba(125,16,16,.55); }
+.barra .mini svg { width: 24px; height: 24px; fill: var(--oro); }
+.barra .avatar { width: 92px; height: 92px; border: 1px solid var(--oro); background: #111 center/cover; display: grid; place-items: center; font-size: 46px; }
+.barra .quien { display: grid; gap: 4px; min-width: 340px; }
+.barra .nombre { font-size: 26px; letter-spacing: 2px; padding: 4px 16px; background: linear-gradient(#8e1212, #5c0b0b); border: 1px solid var(--oro); text-align: center; }
+.barra .monedas { font: 13px/1 system-ui, sans-serif; color: #e7dcc2; display: flex; gap: 14px; justify-content: flex-end; opacity: .9; }
+.barra .estado { font: 600 13px/1.2 system-ui, sans-serif; color: #cdbf9e; text-align: right; }
+.iconos2 { display: grid; grid-template-columns: repeat(2, 42px); gap: 6px; }
+
+/* Selector de variante (AoE2 / Return of Rome / Chronicles): se mantiene, reducido */
+.variantes { position: absolute; display: flex; gap: 8px; }
+.variantes b { width: 54px; height: 54px; display: grid; place-items: center; font: 700 10px/1.1 Georgia, serif; text-align: center;
+  border: 1px solid rgba(201,162,74,.5); background: var(--panel-claro); color: var(--crema); }
+.variantes b.on { border-color: var(--oro-vivo); background: rgba(125,16,16,.7); }
+.variantes b.off { opacity: .45; }
+
+/* Cards principales */
+.card { position: relative; display: flex; flex-direction: column; border: 2px solid var(--oro); background: var(--panel);
+  box-shadow: 0 10px 30px rgba(0,0,0,.55); cursor: pointer; transition: border-color .12s, transform .12s; }
+.card:hover { border-color: var(--oro-vivo); transform: translateY(-3px); }
+.card .img { flex: 1; background: center/cover no-repeat; filter: sepia(.15) saturate(.9); }
+.card:hover .img { filter: none; }
+.card .pie { background: linear-gradient(#8e1212, #5c0b0b); border-top: 2px solid var(--oro); text-align: center; padding: 14px 10px 12px; }
+.card:hover .pie { background: linear-gradient(#b0181c, #6e0d0d); }
+.card .titulo { font-size: 40px; letter-spacing: 3px; text-shadow: 0 2px 3px #000; font-variant: small-caps; }
+.card .sub { font: 600 15px/1.3 system-ui, sans-serif; color: #e9d7a8; opacity: .85; margin-top: 2px; }
+
+/* Iconos secundarios con tooltip */
+.dock { position: absolute; display: flex; gap: 10px; }
+.ico { position: relative; width: 56px; height: 56px; display: grid; place-items: center; border: 1px solid rgba(201,162,74,.45);
+  background: var(--panel-claro); cursor: pointer; transition: border-color .12s, background .12s; }
+.ico svg { width: 28px; height: 28px; fill: #d9c48e; }
+.ico:hover { border-color: var(--oro-vivo); background: rgba(125,16,16,.75); }
+.ico:hover svg { fill: var(--oro-vivo); }
+.ico .tip { position: absolute; white-space: nowrap; font: 600 14px/1 system-ui, sans-serif; color: var(--crema);
+  background: #120d08; border: 1px solid var(--oro); padding: 7px 10px; pointer-events: none; opacity: 0; transition: opacity .1s; z-index: 5; }
+.ico:hover .tip { opacity: 1; }
+.dock.arriba .tip { bottom: 66px; left: 50%; transform: translateX(-50%); }
+.dock.derecha .tip { left: 66px; top: 50%; transform: translateY(-50%); }
+.ico.salir { border-color: rgba(200,60,60,.6); }
+.ico .nuevo { position: absolute; top: -8px; right: -8px; background: #eb0000; font: 700 10px/1 system-ui; padding: 3px 5px; color: #fff; }
+.sep { width: 1px; background: rgba(201,162,74,.4); margin: 6px 2px; }
+
+/* Otros elementos del juego que se conservan */
+.logo { position: absolute; font-size: 44px; line-height: .95; text-align: center; color: #e8c878; text-shadow: 0 3px 6px #000; letter-spacing: 1px; }
+.logo small { display: block; font-size: 13px; letter-spacing: 4px; color: var(--crema); margin-top: 6px; }
+.carrusel { position: absolute; right: 16px; bottom: 90px; width: 128px; height: 150px; border: 1px solid var(--oro);
+  background: #3b2412 url("file:///C:/Program%20Files%20(x86)/Steam/steamapps/common/AoE2DE/resources/_common/wpfg/resources/simplemainmenu/button_purchase.png") center/cover; opacity: .9; }
+.version { position: absolute; font: 600 12px/1 system-ui, sans-serif; color: rgba(255,255,255,.65); }
+.nota { position: fixed; left: 50%; transform: translateX(-50%); top: 6px; background: rgba(0,0,0,.6); padding: 4px 8px; font: 13px system-ui, sans-serif; color: #aaa; z-index: 10; }
+.nota a { color: var(--oro); margin-right: 10px; }

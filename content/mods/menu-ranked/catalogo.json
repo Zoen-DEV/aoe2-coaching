@@ -1,0 +1,15 @@
+{
+  "_comentario": "Ficha del mod en el catálogo de AoE2C (content/catalogo.py). Sube 'version' cada vez que cambie el mod: así el panel ofrece actualizarlo. 'titulo' es el Title de info.json (el nombre que muestra el juego).",
+  "id": "menu-ranked",
+  "version": "1.0.0",
+  "app_minima": "1.0.0",
+  "titulo": "Menú ranked",
+  "nombre": {
+    "es": "Menú ranked",
+    "en": "Ranked menu"
+  },
+  "descripcion": {
+    "es": "Menú principal minimalista: Multijugador y Un jugador en dos tarjetas grandes y el resto en iconos a la izquierda. También limpia la ventana de perfil y sus estadísticas.",
+    "en": "Minimalist main menu: Multiplayer and Single Player as two large cards, everything else as icons on the left. It also cleans up the profile window and its statistics."
+  }
+}
