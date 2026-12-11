@@ -4,7 +4,7 @@
 - **Tipo de mod:** mapa aleatorio (RMS). Se elige como mapa personalizado; todos los jugadores de la sala necesitan el mod.
 - **Código:** [content/mods/mapa-pampa/Pampa.rms](../content/mods/mapa-pampa/Pampa.rms) y [build.py](../content/mods/mapa-pampa/build.py)
 - **Nombre en el juego:** "Pampa" (mapa) y "Mapa Pampa" (mod)
-- **Catálogo:** versión 1.0.0 (la v5 del mapa), en la pestaña MODs. La descripción de `info.json` va sin comillas: el juego la corta ahí y pierde el título.
+- **Catálogo:** en desarrollo, sin `catalogo.json`, así que no se publica. Se añade cuando esté listo. La descripción de `info.json` va sin comillas: el juego la corta ahí y pierde el título.
 
 ## Qué es
 
