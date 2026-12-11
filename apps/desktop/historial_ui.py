@@ -18,6 +18,7 @@ ventana flotante) y la ventana flotante, que solo se ve en el menú principal de
 Los textos que explican algo van en puntos de información (InfoPunto), no a la vista.
 """
 
+import copy
 import threading
 import time
 from collections import Counter
@@ -125,8 +126,7 @@ def caja(p: QPainter, r: QRectF, radio: float, relleno, borde=None):
     path.addRoundedRect(r, radio, radio)
     p.fillPath(path, relleno)
     if borde is not None:
-        p.setPen(QPen(borde, 1))
-        p.drawPath(path)
+        p.strokePath(path, QPen(borde, 1))  # drawPath rellenaría con la brocha que hubiera
 
 
 def seleccion(p: QPainter, r: QRectF):
@@ -304,7 +304,7 @@ class Grafico(QWidget):
         lo, hi = self._rango()
         y = lambda v: z.bottom() - (v - lo) / (hi - lo) * z.height()  # noqa: E731
         # Rejilla discreta, en minutos.
-        paso = 60 if hi - lo <= 360 else 120
+        paso = next((s for s in (60, 120, 300, 600) if hi - lo <= 6 * s), 1200)
         v = lo
         while v <= hi:
             p.setPen(QPen(color(TEXTO, 16), 1))
@@ -1870,7 +1870,7 @@ class ContenidoHistorial(QWidget):
         return self.perfil() or R.perfil_comun(self.ranked)
 
     # Ranked: se leen en otro hilo (la primera vez puede tardar unos segundos).
-    def _pedir_ranked(self):
+    def pedir_ranked(self):
         if self._leyendo_ranked or time.monotonic() - self._ranked_leidas_en < RELEER_RANKED:
             return
         if repeticiones.carpeta() is None:
@@ -1883,11 +1883,18 @@ class ContenidoHistorial(QWidget):
         def trabajo():
             try:
                 lista = R.leer()
-                R.completar(lista, perfil or R.perfil_comun(lista))  # resultado y elo, de la API
+                self.ranked_leidas.emit(copy.deepcopy(lista))  # ya se pueden ver, sin esperar a la API
+                if not R.completar(lista, perfil or R.perfil_comun(lista)):  # resultado y elo, de la API
+                    return
             except Exception:  # noqa: BLE001 - un archivo raro no debe tumbar el historial
                 lista = None
             self.ranked_leidas.emit(lista)
         threading.Thread(target=trabajo, daemon=True).start()
+
+    @property
+    def esperando_ranked(self) -> bool:
+        """Primera lectura de las repeticiones en marcha: aún no se sabe si hay ranked."""
+        return self._leyendo_ranked and not self.ranked
 
     def _poner_ranked(self, lista):
         self._leyendo_ranked = False
@@ -1981,7 +1988,7 @@ class ContenidoHistorial(QWidget):
         self.filtros.addStretch(1)
 
     def refrescar(self):
-        self._pedir_ranked()
+        self.pedir_ranked()
         self._reiniciar_borrar()
         guias = self.historial.guias()
         if self.filtro not in dict(guias):

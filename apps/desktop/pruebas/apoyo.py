@@ -8,16 +8,27 @@
   del catálogo ya instaladas.
 """
 
+import atexit
 import importlib.util
 import json
+import os
+import shutil
 import struct
 import sys
+import tempfile
 import zlib
 from pathlib import Path
 
 OVERLAY = Path(__file__).resolve().parent.parent  # apps/desktop
 RAIZ = OVERLAY.parent.parent
 sys.path.insert(0, str(OVERLAY))
+
+# Los datos de AoE2C (historial, clasificatorias, iconos...) van a una carpeta temporal: rutas.py
+# la calcula al importarse, así que cada prueba importa apoyo antes que los módulos de la app.
+if "rutas" in sys.modules:
+    raise ImportError("importa apoyo antes que los módulos de la app: usarían los datos reales de %APPDATA%")
+os.environ["APPDATA"] = tempfile.mkdtemp(prefix="aoe2c_pruebas_")
+atexit.register(shutil.rmtree, os.environ["APPDATA"], ignore_errors=True)
 
 import catalogo as K  # noqa: E402
 import instalador as I  # noqa: E402

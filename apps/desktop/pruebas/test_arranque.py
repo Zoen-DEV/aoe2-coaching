@@ -18,6 +18,7 @@ os.environ["AOE2C_INSTANCIA"] = f"AoE2Coaching-prueba-{os.getpid()}"  # nunca la
 OVERLAY = Path(__file__).resolve().parent.parent  # apps/desktop
 sys.path.insert(0, str(OVERLAY))
 
+import apoyo  # noqa: E402,F401 - primero: datos en una carpeta temporal
 import dashboard as D  # noqa: E402
 import historial as H  # noqa: E402
 import overlay as O  # noqa: E402

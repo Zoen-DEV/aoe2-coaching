@@ -6,7 +6,8 @@ juego). La ✕ la esconde: el programa sigue en la bandeja del sistema, y se cie
 todo con «Cerrar AoE2C» (aquí o en el menú del icono de la bandeja).
 
 Páginas:
-- Inicio: la guía activa, tus números con esa guía y la última partida.
+- Inicio: tus estadísticas: elo, victorias, racha, mapas y civilizaciones de las ranked
+  (1v1 y equipos) y tus números con la guía en las prácticas.
 - Historial: todas las partidas, con filtro por guía (el mismo contenido que la ventana
   que se abre dentro del juego al acabar una partida).
 - Guías: instalar guías del catálogo, elegir la que cargan los mapas [AoE2C] y ver sus pasos.
@@ -33,10 +34,12 @@ from PySide6.QtGui import (QBrush, QColor, QFont, QFontMetricsF, QGuiApplication
 from PySide6.QtWidgets import (QAbstractButton, QButtonGroup, QComboBox, QDialog, QFileDialog, QFrame, QGridLayout,
                                QHBoxLayout, QKeySequenceEdit, QLabel, QLineEdit, QPushButton, QRadioButton, QScrollArea, QSizePolicy, QSlider,
                                QStackedWidget, QVBoxLayout, QWidget)
+from shiboken6 import isValid
 
 import actualizacion as A
 import atajos
 import catalogo as K
+import clasificatorias as R
 import config as C
 import iconos_juego
 import instalador as I
@@ -53,11 +56,13 @@ from estilo import P_SECUNDARIO as SECUNDARIO
 from estilo import P_TARJETA as TARJETA
 from estilo import P_TEXTO as TEXTO
 from estilo import cargar_fuentes, color, fuente, titulo
-from historial import (Historial, nombre_hito, pasos_hechos, principal, reloj, resumen_hito, valor_principal,
-                       vista_de_guia)
+from estadisticas import LEADERBOARDS, ApiOficial, Estadisticas
+from historial import VENTANA_MEDIA, Historial, media, nombre_hito, principal, puntos_debiles, reloj, resumen_hito
 from aldeanos_ui import ContenidoAldeanos
 from clasificatorias import perfil_de_config
-from historial_ui import ContenidoHistorial, InfoPunto, desfase, fecha_corta, junto_a, mapa_corto
+from historial_ui import (PARTIDAS_GRAFICO, ContenidoHistorial, Grafico, InfoPunto, PuntosDebiles, desfase, junto_a,
+                          mapa_corto, nombre_civ)
+from inicio_ui import Balance, GraficoElo, pintar_forma
 from textos import de, t
 from version import VERSION
 
@@ -69,6 +74,7 @@ ICONO_GUIA = {"fast_castle": "FC", "scouts": "SC", "arqueros": "AR", "drush_fc":
 ICONO_MOD = {"icono-ovejas": "OV", "fuente-legible": "FL"}
 PROXIMAS: list[tuple[str, str]] = []  # (id, monograma) de guías anunciadas; textos proxima_<id> y proxima_<id>_desc
 PAGINAS = ["inicio", "historial", "guias", "aldeanos", "mapas", "mods", "ajustes"]
+REFRESCO_INICIO = 30.0  # segundos entre búsquedas de ranked nuevas con el Inicio a la vista
 ROMANOS = ["I", "II", "III", "IV", "V"]
 
 
@@ -422,6 +428,24 @@ class Dato(QWidget):
         p.end()
 
 
+class DatoForma(Dato):
+    """Un Dato con un punto por cada una de las últimas partidas en la línea de detalle."""
+
+    def __init__(self, nombre: str):
+        super().__init__(nombre)
+        self.ultimas: list[int] = []
+
+    def poner_forma(self, valor: str, ultimas: list[int]):
+        self.ultimas = ultimas
+        self.poner(valor)
+
+    def paintEvent(self, e):
+        super().paintEvent(e)
+        p = pintor(self)
+        pintar_forma(p, 22, 83, self.ultimas)
+        p.end()
+
+
 class Libro(QWidget):
     """Una sola caja con varios Dato en fila, separados por líneas finas (como un libro de cuentas)."""
 
@@ -660,6 +684,7 @@ class Panel(QWidget):
         self.al_cambiar_perfil = al_cambiar_perfil or (lambda carpeta: None)
         self._preguntar_perfil = preguntar_perfil  # se pregunta la primera vez que se muestra
         self.config = config
+        self.estadisticas = Estadisticas(ApiOficial())  # elo del jugador (Inicio)
         self.historial = historial
         self.guias = guias
         self.instalador = instalador
@@ -670,6 +695,7 @@ class Panel(QWidget):
         self.comprobar_juego = comprobar_juego
         self.juego = False
         self._ultima_comprobacion = 0.0
+        self._inicio_al_dia = time.monotonic()
         self._firma = None
         self._mensaje_hasta = 0.0
         self.pagina = "inicio"
@@ -716,6 +742,7 @@ class Panel(QWidget):
         self.paginas = QStackedWidget()
         self.p_inicio = PaginaInicio(self)
         self.p_historial = PaginaHistorial(self)
+        self.p_historial.contenido.ranked_leidas.connect(self._ranked_leidas)
         self.p_guias = PaginaGuias(self)
         self.p_aldeanos = PaginaAldeanos(self)
         self.p_mapas = PaginaMapas(self)
@@ -726,6 +753,10 @@ class Panel(QWidget):
         dc.addWidget(self.paginas, 1)
         self.capa.addWidget(derecha, 1)
         self.ir(self.pagina)
+
+    def _ranked_leidas(self, _):
+        if self.pagina == "inicio":
+            self.p_inicio.pintar()
 
     def _lateral(self) -> QWidget:
         lat = QWidget()
@@ -1094,6 +1125,9 @@ class Panel(QWidget):
             self._firma = firma
             if self.pagina in ("inicio", "historial"):
                 self.paginas.currentWidget().refrescar()
+        elif self.pagina == "inicio" and time.monotonic() - self._inicio_al_dia > REFRESCO_INICIO:
+            self._inicio_al_dia = time.monotonic()
+            self.p_inicio.refrescar()  # por si acaba de terminar una ranked
 
     # --- Idioma ---
     def cambiar_idioma(self, idioma: str):
@@ -1234,152 +1268,213 @@ class Pagina(QWidget):
 
 
 class PaginaInicio(Pagina):
+    """Las estadísticas del jugador: una vista por clasificación (1v1, equipos), con su elo,
+    y otra con las prácticas de la guía. Al abrir, la de la última ranked."""
+
+    PARTIDAS_CLIC = 2 * VENTANA_MEDIA  # ranked de las que se mira el clic en Feudal
+
     def __init__(self, panel: Panel):
         super().__init__(panel)
+        self.elegida: str | None = None  # clasificación o "practica"; None = la de la última partida
+        self.ficha = None  # estadisticas.Ficha del jugador (elo de ahora), si la API respondió
+        self._pidiendo_ficha = False
+        self.clics: dict[str, list[float]] = {}  # clasificación -> clics en Feudal
+        self._firma_clics: dict[str, tuple] = {}
 
-        # Guía activa: la tarjeta destacada (escuadras doradas en las esquinas).
-        self.tarjeta_guia = Tarjeta(ACENTO, margen=26)
-        tg = self.tarjeta_guia.capa
-        tg.setSpacing(14)
-        cab = QHBoxLayout()
-        cab.setSpacing(20)
-        self.emblema = Emblema("FC", 76)
-        cab.addWidget(self.emblema, 0, Qt.AlignmentFlag.AlignVCenter)
-        tx = QVBoxLayout()
-        tx.setSpacing(6)
-        tx.addStretch(1)
-        tx.addWidget(rotulo(t("guia_activa"), ACENTO))
-        self.nombre_guia = QLabel("")
-        self.nombre_guia.setFont(titulo(19, 0.4))
-        tx.addWidget(self.nombre_guia)
-        self.meta_guia = meta()
-        self.meta_guia.setStyleSheet(f"color: {APAGADO.name()};")
-        tx.addWidget(self.meta_guia)
-        tx.addStretch(1)
-        cab.addLayout(tx, 1)
-        cab.addWidget(boton(t("cambiar_guia"), lambda: panel.ir("guias")), 0, Qt.AlignmentFlag.AlignVCenter)
-        tg.addLayout(cab)
-        # Los mapas aún no cargan la guía elegida: se arregla desde aquí.
-        self.aviso_guia = QFrame()
-        self.aviso_guia.setObjectName("avisoGuia")
-        self.aviso_guia.setStyleSheet(f"#avisoGuia {{ background: {rgba(ATENCION, 16)}; "
-                                      f"border-left: 2px solid {ATENCION.name()}; }}")
-        ag = QHBoxLayout(self.aviso_guia)
-        ag.setContentsMargins(12, 6, 6, 6)
-        ag.addWidget(etiqueta(t("guia_pendiente"), 9.5, QFont.Weight.DemiBold, ATENCION), 1)
-        ag.addWidget(boton(t("instalar_ahora"), self._instalar_guia, "primario"))
-        tg.addWidget(self.aviso_guia)
-        self.capa.addWidget(self.tarjeta_guia)
+        self.barra = QWidget()
+        self.chips = QHBoxLayout(self.barra)
+        self.chips.setContentsMargins(0, 0, 0, 0)
+        self.chips.setSpacing(8)
+        self.grupo = QButtonGroup(self)
+        self.grupo.setExclusive(True)
+        self._firma_chips = None
+        self.capa.addWidget(self.barra)
 
-        # Números con la guía activa: una sola caja con cuatro columnas.
-        self.d_partidas = Dato(t("dato_partidas"))
+        # Ranked.
+        self.vista_ranked = QWidget()
+        vr = QVBoxLayout(self.vista_ranked)
+        vr.setContentsMargins(0, 0, 0, 0)
+        vr.setSpacing(16)
+        self.d_elo = Dato(t("dato_elo"))
+        self.d_victorias = Dato(t("dato_victorias"))
+        self.d_racha = DatoForma(t("dato_racha"))
+        self.d_clic = Dato(t("hito_clic_feudal"), t("dato_media_nota"))
+        vr.addWidget(Libro([self.d_elo, self.d_victorias, self.d_racha, self.d_clic]))
+        self.grafico_elo = GraficoElo(panel.ver_partida)
+        vr.addWidget(self.grafico_elo)
+        self.b_mapas, self.b_civs = Balance("hi_mapas"), Balance("hi_tus_civs")
+        pareja = QHBoxLayout()
+        pareja.setSpacing(16)
+        pareja.addWidget(self.b_mapas, 1)
+        pareja.addWidget(self.b_civs, 1)
+        vr.addLayout(pareja)
+        self.capa.addWidget(self.vista_ranked)
+
+        # Práctica: la guía activa o, si aún no tiene partidas, la última usada.
+        self.vista_practica = QWidget()
+        vp = QVBoxLayout(self.vista_practica)
+        vp.setContentsMargins(0, 0, 0, 0)
+        vp.setSpacing(16)
+        self.d_partidas = Dato("")
         self.d_mejor = Dato("")
         self.d_media = Dato(t("dato_media"), t("dato_media_nota"))
         self.d_completadas = Dato(t("dato_completadas"))
-        self.capa.addWidget(Libro([self.d_partidas, self.d_mejor, self.d_media, self.d_completadas]))
+        vp.addWidget(Libro([self.d_partidas, self.d_mejor, self.d_media, self.d_completadas]))
+        self.grafico_practica = Grafico(lambda id_: panel.ver_partida({"id": id_}))
+        self.grafico_practica.setFixedHeight(214)
+        vp.addWidget(self.grafico_practica)
+        self.debiles = PuntosDebiles()
+        self.debiles.setFixedHeight(214)
+        vp.addWidget(self.debiles)
+        self.capa.addWidget(self.vista_practica)
 
-        # Última partida.
-        self.tarjeta_ultima = Tarjeta(margen=22)
-        fu = QHBoxLayout()
-        fu.setSpacing(16)
-        tu = QVBoxLayout()
-        tu.setSpacing(6)
-        tu.addWidget(rotulo(t("ultima_partida")))
-        self.ultima_titulo = etiqueta("", 13, QFont.Weight.DemiBold)
-        tu.addWidget(self.ultima_titulo)
-        self.ultima_detalle = etiqueta("", 9.5, QFont.Weight.Normal, SECUNDARIO)
-        tu.addWidget(self.ultima_detalle)
-        fu.addLayout(tu, 1)
-        self.boton_ultima = boton(t("ver_detalle"), self._ver_ultima, "enlace")
-        fu.addWidget(self.boton_ultima, 0, Qt.AlignmentFlag.AlignVCenter)
-        self.tarjeta_ultima.capa.addLayout(fu)
-        self.capa.addWidget(self.tarjeta_ultima)
-
-        # Cómo jugar: solo mientras no hay ninguna partida guardada.
-        self.como = Tarjeta(margen=22)
-        self.como.capa.setSpacing(10)
-        self.como.capa.addWidget(rotulo(t("como_jugar")))
-        for n in range(1, 4):
-            f = QHBoxLayout()
-            f.setSpacing(12)
-            num = QLabel(ROMANOS[n - 1])
-            num.setFont(titulo(11))
-            num.setStyleSheet(f"color: {ACENTO.name()};")
-            num.setFixedWidth(26)
-            num.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignTop)
-            f.addWidget(num, 0, Qt.AlignmentFlag.AlignTop)
-            f.addWidget(etiqueta(t(f"como_{n}"), 9.5, QFont.Weight.Normal, SECUNDARIO, envolver=True), 1)
-            self.como.capa.addLayout(f)
-        self.capa.addWidget(self.como)
+        self.vacio = etiqueta(t("hi_vacio"), 11, QFont.Weight.Medium, APAGADO)
+        self.vacio.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.vacio.setMinimumHeight(240)
+        self.capa.addWidget(self.vacio)
         self.capa.addStretch(1)
-        self.ultima: dict | None = None
+
+    @property
+    def lector(self) -> ContenidoHistorial:
+        """Las ranked las lee el historial: una sola lectura para las dos páginas."""
+        return self.panel.p_historial.contenido
 
     def refrescar(self):
-        panel = self.panel
-        guia = panel.guia_activa()
-        if guia:
-            self.emblema.emoji = monograma(guia.get("id"), guia["nombre"])
-            self.nombre_guia.setText(guia["nombre"])
-            self.meta_guia.setText(datos_guia(guia))
-            self.aviso_guia.setVisible(panel.instalador.guia_instalada(panel.guias) != guia.get("id"))
-        else:  # aún no hay ninguna guía instalada
-            self.emblema.emoji = "?"
-            self.nombre_guia.setText(t("sin_guia"))
-            self.aviso_guia.hide()
-        self.emblema.update()
-        self.meta_guia.setVisible(bool(guia))
-        self._numeros(guia)
-        self._ultima()
+        self.lector.pedir_ranked()
+        self.pintar()
 
-    def _instalar_guia(self):
-        guia = self.panel.guia_activa()
-        if guia:
-            self.panel.usar_guia(guia["id"])
-
-    def _numeros(self, guia: dict | None):
-        nombre = guia["nombre"] if guia else None
-        regs = self.panel.historial.de_guia(nombre) if nombre else []
-        vista = vista_de_guia(guia) if guia else {"principal": "castillos", "nombre_meta": ""}
-        clave = vista["principal"]
-        etiqueta_hito = de(vista, "nombre_meta") if clave == "meta" else t(f"hito_{clave}")
-        res = resumen_hito(regs, clave)
-        semana = sum(1 for r in regs if r["fecha"] >= time.strftime("%Y-%m-%d", time.localtime(time.time() - 7 * 86400)))
-        self.d_partidas.poner(str(len(regs)), t("esta_semana", n=semana) if semana else "")
-        self.d_mejor.nombre = t("dato_mejor_de", hito=etiqueta_hito)
-        self.d_mejor.poner(reloj(res["mejor"]) if res["mejor"] is not None else "—",
-                           t("referencia_a", hora=reloj(guia["pasos"][-1]["referencia"])) if guia else "")
-        if res["media"] is not None and res["media_anterior"] is not None:
-            self.d_media.poner(reloj(res["media"]), *desfase(res["media"] - res["media_anterior"]))
-        else:
-            self.d_media.poner(reloj(res["media"]))
-        completas = sum(1 for r in regs if r.get("completada"))
-        self.d_completadas.poner(f"{round(100 * completas / len(regs))}%" if regs else "—",
-                                 t("completadas_de", n=completas, total=len(regs)) if regs else "")
-
-    def _ultima(self):
-        regs = self.panel.historial.registros
-        self.ultima = regs[-1] if regs else None
-        self.tarjeta_ultima.setVisible(bool(regs))
-        self.como.setVisible(not regs)
-        if not self.ultima:
+    def _pedir_ficha(self, yo: int | None):
+        """El elo de ahora, de la API (en otro hilo; se repite como mucho cada 10 minutos)."""
+        if self._pidiendo_ficha or not yo or self.panel.fuente_catalogo is None:
             return
-        r = self.ultima
-        clave = principal(r)
-        valor = valor_principal(r)
-        self.ultima_titulo.setText(f"{r['guia']} · {mapa_corto(r['mapa'])}")
-        partes = [fecha_corta(r["fecha"])]
-        if valor is not None:
-            partes.append(f"{nombre_hito(r, clave)} {reloj(valor)}")
-            ref = r["referencias"].get(clave)
-            if ref is not None:
-                partes.append(t("vs_ref", dif=desfase(valor - ref)[0] or "±0 s"))
-        else:
-            partes.append(t("hasta_paso", n=pasos_hechos(r), total=len(r["pasos"])))
-        self.ultima_detalle.setText(" · ".join(partes))
+        self._pidiendo_ficha = True
 
-    def _ver_ultima(self):
-        if self.ultima:
-            self.panel.ver_partida(self.ultima)
+        def listo(fichas, _error):  # sin conexión se queda lo que dicen las partidas
+            if not isValid(self):
+                return  # el panel se reconstruyó (cambio de idioma o de perfil)
+            self._pidiendo_ficha = False
+            if fichas and fichas.get(yo) != self.ficha:
+                self.ficha = fichas.get(yo)
+                self.pintar()
+
+        self.panel.en_segundo_plano(lambda: self.panel.estadisticas.fichas([yo]), listo)
+
+    def _pedir_clics(self, clave: str, regs: list[dict], yo: int | None):
+        """El clic en Feudal de las últimas ranked, de sus repeticiones (en otro hilo)."""
+        ultimas = regs[-self.PARTIDAS_CLIC:]
+        firma = (yo, *(r["id"] for r in ultimas))
+        if not yo or self._firma_clics.get(clave) == firma:
+            return
+        self._firma_clics[clave] = firma
+
+        def listo(clics, error):
+            if isValid(self) and error is None and self._firma_clics.get(clave) == firma:
+                self.clics[clave] = clics
+                self._pintar_clic(clave)
+
+        self.panel.en_segundo_plano(lambda: R.clics_feudal(ultimas, yo, n=self.PARTIDAS_CLIC), listo)
+
+    def elegir(self, clave: str):
+        self.elegida = clave
+        self.pintar()
+
+    def pintar(self):
+        ranked: dict[str, list[dict]] = {}
+        for r in self.lector.ranked:
+            if clave := R.clasificacion(r):
+                ranked.setdefault(clave, []).append(r)
+        practicas = self._practicas()
+        claves = [c for c in LEADERBOARDS if c in ranked] + (["practica"] if practicas else [])
+        esperando = self.lector.esperando_ranked  # leyendo las repeticiones por primera vez
+        actual = self.elegida
+        if actual not in claves:
+            actual = max(ranked, key=lambda c: ranked[c][-1]["fecha"]) if ranked else "practica"
+        self._pintar_chips([] if esperando else claves, actual)
+        self.vacio.setVisible(not claves and not esperando)
+        self.vista_ranked.setVisible(actual in ranked and not esperando)
+        self.vista_practica.setVisible(actual == "practica" and bool(practicas) and not esperando)
+        if esperando:
+            return
+        if actual in ranked:
+            self._pintar_ranked(actual, ranked[actual])
+        elif practicas:
+            self._pintar_practica(practicas)
+
+    def _practicas(self) -> list[dict]:
+        hist, guia = self.panel.historial, self.panel.guia_activa()
+        regs = hist.de_guia(guia["nombre"]) if guia else []
+        return regs or (hist.de_guia(hist.ultima_guia()) if hist.registros else [])
+
+    def _pintar_chips(self, claves: list[str], actual: str):
+        self.barra.setVisible(bool(claves))
+        firma = (tuple(claves), actual)
+        if firma == self._firma_chips:
+            return
+        self._firma_chips = firma
+        for b in self.grupo.buttons():
+            self.grupo.removeButton(b)
+        limpiar(self.chips)
+        for clave in claves:
+            b = boton(t("hi_practica") if clave == "practica" else t(f"clas_{clave}"),
+                      lambda _=False, c=clave: self.elegir(c), "chip")
+            b.setCheckable(True)
+            b.setChecked(clave == actual)
+            self.grupo.addButton(b)
+            self.chips.addWidget(b)
+        self.chips.addStretch(1)
+
+    def _pintar_ranked(self, clave: str, regs: list[dict]):
+        yo = self.lector.yo()
+        self._pedir_ficha(yo)
+        s = R.situacion(regs, yo, self.ficha, clave)
+        if s:
+            partes = [t("elo_maximo", n=s["maximo"]) if s["maximo"] else "", f"#{s['rango']}" if s["rango"] else ""]
+            self.d_elo.poner(str(s["elo"]), " · ".join(x for x in partes if x))
+        else:
+            self.d_elo.poner("—")
+        v, d = (s["victorias"], s["derrotas"]) if s else (None, None)
+        if v is not None and v + d:
+            self.d_victorias.poner(f"{round(100 * v / (v + d))}%", t("hi_balance", v=v, d=d))
+        else:
+            self.d_victorias.poner("—")
+        api = next((a for r in reversed(regs) if (a := R.datos_api(r, yo))), None)
+        racha = api["racha"] if api else 0
+        self.d_racha.poner_forma(t("racha_v" if racha > 0 else "racha_d", n=abs(racha)) if racha else "—",
+                                 api["ultimas"] if api else [])
+        self._pintar_clic(clave)
+        self._pedir_clics(clave, regs, yo)
+        self.grafico_elo.poner(regs, yo)
+        self.b_mapas.poner(R.balance(regs, lambda r: mapa_corto(r["mapa"])))
+        self.b_civs.poner(R.balance(regs, lambda r: nombre_civ(j["civ"]) if (j := R.yo_en(r, yo)) else ""))
+
+    def _pintar_clic(self, clave: str):
+        clics = self.clics.get(clave, [])
+        self._poner_media(self.d_clic, media(clics[-VENTANA_MEDIA:]), media(clics[:-VENTANA_MEDIA]))
+
+    @staticmethod
+    def _poner_media(dato: Dato, ahora: float | None, antes: float | None):
+        """La media y cuánto cambia frente a la de las partidas anteriores."""
+        if ahora is not None and antes is not None:
+            dato.poner(reloj(ahora), *desfase(ahora - antes))
+        else:
+            dato.poner(reloj(ahora) if ahora is not None else "—")
+
+    def _pintar_practica(self, regs: list[dict]):
+        ultimo = regs[-1]
+        clave = principal(ultimo)
+        res = resumen_hito(regs, clave)
+        self.d_partidas.nombre = ultimo["guia"]
+        self.d_partidas.poner(str(len(regs)), t("dato_partidas").lower())
+        self.d_mejor.nombre = t("dato_mejor_de", hito=nombre_hito(ultimo, clave))
+        ref = ultimo["referencias"].get(clave)
+        self.d_mejor.poner(reloj(res["mejor"]) if res["mejor"] is not None else "—",
+                           t("referencia_a", hora=reloj(ref)) if ref is not None else "")
+        self._poner_media(self.d_media, res["media"], res["media_anterior"])
+        completas = sum(1 for r in regs if r.get("completada"))
+        self.d_completadas.poner(f"{round(100 * completas / len(regs))}%",
+                                 t("completadas_de", n=completas, total=len(regs)))
+        self.grafico_practica.poner(regs[-PARTIDAS_GRAFICO:], None)
+        self.debiles.poner(puntos_debiles(regs), len(regs))
 
 
 class PaginaHistorial(Pagina):
@@ -1539,6 +1634,25 @@ class TarjetaProxima(Tarjeta):
         self.capa.addLayout(cab)
 
 
+def tarjeta_como_jugar() -> Tarjeta:
+    """Los pasos para jugar con la guía (mientras no hay ninguna práctica guardada)."""
+    como = Tarjeta(margen=22)
+    como.capa.setSpacing(10)
+    como.capa.addWidget(rotulo(t("como_jugar")))
+    for n in range(1, 4):
+        f = QHBoxLayout()
+        f.setSpacing(12)
+        num = QLabel(ROMANOS[n - 1])
+        num.setFont(titulo(11))
+        num.setStyleSheet(f"color: {ACENTO.name()};")
+        num.setFixedWidth(26)
+        num.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignTop)
+        f.addWidget(num, 0, Qt.AlignmentFlag.AlignTop)
+        f.addWidget(etiqueta(t(f"como_{n}"), 9.5, QFont.Weight.Normal, SECUNDARIO, envolver=True), 1)
+        como.capa.addLayout(f)
+    return como
+
+
 class PaginaGuias(Pagina):
     def refrescar(self):
         limpiar(self.capa)
@@ -1547,6 +1661,8 @@ class PaginaGuias(Pagina):
         activa = (panel.guia_activa() or {}).get("id")
         instalada = panel.instalador.guia_instalada(panel.guias)
         self.capa.addLayout(barra_catalogo(panel))
+        if panel.guias and not panel.historial.registros:
+            self.capa.addWidget(tarjeta_como_jugar())
         # Instaladas.
         if panel.guias:
             tarjetas = []

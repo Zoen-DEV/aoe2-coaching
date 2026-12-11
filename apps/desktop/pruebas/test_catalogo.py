@@ -284,7 +284,7 @@ def test_panel(tmp: Path):
                 fuente_catalogo=fuente, segundo_plano=False, al_cambiar_guias=cambios.append)
     comprobar(p.estado_catalogo[0] == "nunca", "sin copia guardada, no hay catálogo todavía")
     p.ir("inicio")
-    comprobar(p.p_inicio.nombre_guia.text() == textos.t("sin_guia"), "inicio sin guías: lo dice y no falla")
+    comprobar(p.p_inicio.vacio.isVisibleTo(p), "inicio sin guías ni partidas: lo dice y no falla")
     p.ir("guias")
     p.actualizar_catalogo()
     comprobar(p.estado_catalogo[0] == "al_dia" and inst.catalogo and K.cargar_copia(inst.contenido),

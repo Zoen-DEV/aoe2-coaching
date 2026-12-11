@@ -16,6 +16,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")  # nada aparece en pantall
 OVERLAY = Path(__file__).resolve().parent.parent  # apps/desktop
 sys.path.insert(0, str(OVERLAY))
 
+import apoyo  # noqa: E402,F401 - primero: datos en una carpeta temporal
 import historial as H  # noqa: E402
 import lector as L  # noqa: E402
 
@@ -508,6 +509,81 @@ def test_ranked(tmp: Path):
     app.processEvents()
 
 
+def ranked_inventada(k: int, resultado: str | None, jugadores: int = 2, mapa: str = "Arabia") -> dict:
+    """Una ranked del jugador 7: +15 si gana y -15 si pierde, desde 1000."""
+    r = {"id": f"MP {jugadores} {k}", "tipo": "ranked", "fecha": f"2026-11-{k + 1:02d}T10:00:00", "mapa": mapa, "modo": "rm",
+         "jugadores": [{"nombre": f"J{n}", "perfil": 7 + n, "equipo": n % 2 + 2, "color": n, "civ": 1, "numero": n + 1}
+                       for n in range(jugadores)]}
+    if resultado:
+        gana = resultado == "victoria"
+        r.update(resultado=resultado, elo={"7": [1000, 1015 if gana else 985]},
+                 jugadores_api={"7": {"victorias": 10 + k, "derrotas": 5, "racha": 2 if gana else -1,
+                                      "ultimas": [0, 1, 1] if gana else [1, 0]}})
+    return r
+
+
+def test_inicio(tmp: Path):
+    print("Inicio: estadísticas de las ranked")
+    import clasificatorias as R
+    import config as C
+    import dashboard as D
+    import estadisticas as E
+    import inicio_ui as IU
+    import repeticiones
+    uno = [ranked_inventada(0, None), ranked_inventada(1, "victoria"), ranked_inventada(2, "derrota", mapa="Arena"),
+           ranked_inventada(3, "victoria")]
+    equipos = [ranked_inventada(0, "derrota", 4)]
+    comprobar([R.clasificacion(r) for r in (uno[0], equipos[0], dict(uno[0], modo="otro"))] == ["rm_1v1", "rm_team", None],
+              "cada partida, en su clasificación")
+    comprobar(R.balance(uno, lambda r: r["mapa"]) == [("Arabia", 2, 0), ("Arena", 0, 1)],
+              "balance por mapa, sin contar las que no tienen resultado")
+    s = R.situacion(uno, 7, None, "rm_1v1")
+    comprobar((s["elo"], s["victorias"], s["derrotas"], s["rango"]) == (1015, 13, 5, None), "sin API: la última partida")
+
+    def ficha(v: int) -> E.Ficha:
+        return E.Ficha(7, "Yo", None, {3: E.Rating(1100, 40, 1200, v, 5)})
+    comprobar(R.situacion(uno, 7, ficha(14), "rm_1v1")["elo"] == 1100, "con la API al día: lo que dice la API")
+    vieja = R.situacion(uno, 7, ficha(12), "rm_1v1")
+    comprobar(vieja["elo"] == 1015 and vieja["maximo"] == 1200, "ficha anterior a la última partida: manda la partida")
+    cache, otro = tmp / "inicio_clas.json", tmp / "otro_perfil"
+    otro.mkdir()
+    R._guardar(cache, {uno[0]["id"]: uno[0], uno[1]["id"]: uno[1], "normal": None})
+    comprobar(R.leer(otro, cache) == [] and list(R._cargar(cache)) == [uno[1]["id"]],
+              "leer la carpeta de otro perfil no borra los resultados guardados")
+    comprobar(R.situacion(uno[:1], 7, None, "rm_1v1") is None, "sin resultados ni API, no se inventa nada")
+    for valores in ([1000], [587, 651], [771, 899], [100, 2900]):
+        lo, hi, paso = IU.escala_elo(valores)
+        comprobar(lo <= min(valores) and hi >= max(valores) and hi > lo and (hi - lo) / paso <= 4,
+                  f"eje del elo para {valores}: {lo}–{hi} de {paso} en {paso}")
+
+    config = dict(C.cargar(tmp / "nada.json"), match_perfil=7)
+    inst = apoyo.instalador_de_prueba(tmp, "inicio")
+    p = D.Panel(config, H.Historial(None), inst.guias(), inst, segundo_plano=False, guardar_config=lambda: None,
+                comprobar_juego=False)
+    ini = p.p_inicio
+    comprobar(ini.vacio.isVisibleTo(p) and not ini.barra.isVisibleTo(p), "sin partidas: solo lo dice")
+    ini.lector._ranked_leidas_en = time.monotonic()  # sin hilo: se ponen a mano
+    repeticiones.poner_perfil(otro)
+    try:
+        ini.lector.ranked_leidas.emit(equipos + uno)
+        comprobar([b.text() for b in ini.grupo.buttons()] == ["1v1", "Equipos"] and ini.grupo.buttons()[0].isChecked(),
+                  "una vista por clasificación y se abre la de la última partida")
+        comprobar((ini.d_elo.valor, ini.d_victorias.valor, ini.d_racha.valor) == ("1015", "72%", "2 V"),
+                  "elo, victorias y racha del 1v1")
+        comprobar([v for _, v in ini.grafico_elo.puntos] == [1015, 985, 1015], "el gráfico, solo con las que tienen elo")
+        p.resize(1240, 800)
+        ini.grafico_elo.encima = 1
+        p.grab()
+        ini.grupo.buttons()[1].click()
+        comprobar(ini.d_elo.valor == "985" and ini.d_racha.valor == "1 D" and ini.grupo.buttons()[1].isChecked(),
+                  "Equipos tiene sus propios números")
+        p.ver_partida(equipos[0])
+        comprobar(p.pagina == "historial" and p.p_historial.contenido.seleccion == equipos[0]["id"],
+                  "un punto del gráfico abre la partida en el historial")
+    finally:
+        repeticiones.poner_perfil(None)
+
+
 def test_cu_parado(tmp: Path):
     """El centro urbano parado, simulado con los clics de la repetición."""
     import analisis as A
@@ -553,6 +629,7 @@ def main():
         test_lector_y_seguimiento(tmp)
         test_overlay(tmp)
         test_ranked(tmp)
+        test_inicio(tmp)
         test_cu_parado(tmp)
     print("\nTodo bien.")
 

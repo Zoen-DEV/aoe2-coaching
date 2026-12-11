@@ -21,6 +21,7 @@ from PySide6.QtCore import QPoint, QPointF, Qt  # noqa: E402
 from PySide6.QtGui import QMouseEvent, QPainter  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
+import apoyo  # noqa: E402,F401 - primero: datos en una carpeta temporal
 import civilizaciones  # noqa: E402
 import match_ui as M  # noqa: E402
 import textos  # noqa: E402

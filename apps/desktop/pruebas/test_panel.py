@@ -376,9 +376,11 @@ def test_panel(tmp: Path):
         comprobar(p.paginas.currentWidget() is getattr(p, f"p_{nombre}") and p.titulo.text() == textos.t(f"pagina_{nombre}"),
                   f"página {nombre}")
     p.ir("inicio")
-    comprobar(p.p_inicio.nombre_guia.text() == "Fast Castle 27+2", "inicio: la guía activa es Fast Castle")
-    comprobar(p.p_inicio.aviso_guia.isVisibleTo(p), "avisa de que los mapas aún no la cargan (perfil vacío)")
-    comprobar(p.p_inicio.d_partidas.valor == "12", "inicio: 12 partidas con esa guía")
+    ini = p.p_inicio
+    comprobar(ini.vista_practica.isVisibleTo(p) and not ini.vista_ranked.isVisibleTo(p)
+              and not ini.vacio.isVisibleTo(p), "inicio sin ranked: los números de las prácticas")
+    comprobar(ini.d_partidas.nombre == "Fast Castle 27+2" and ini.d_partidas.valor == "12",
+              "inicio: 12 partidas con la guía activa")
     mejor = H.resumen_hito(hist.registros, "castillos")["mejor"]
     comprobar(p.p_inicio.d_mejor.valor == H.reloj(mejor), f"inicio: mejor marca {H.reloj(mejor)}")
     p.ir("guias")
@@ -399,9 +401,8 @@ def test_panel(tmp: Path):
     comprobar(inst.guia_instalada(inst.guias()) == "scouts", "y la instala para los mapas")
     comprobar(p.mensaje.isVisibleTo(p) and "Scouts" in p.mensaje.text(), f"aviso: «{p.mensaje.text()}»")
     p.ir("inicio")
-    comprobar(p.p_inicio.nombre_guia.text() == "Scouts 21" and not p.p_inicio.aviso_guia.isVisibleTo(p),
-              "inicio muestra Scouts, ya instalada")
-    comprobar(p.p_inicio.d_partidas.valor == "0", "sin partidas de Scouts todavía")
+    comprobar(p.p_inicio.d_partidas.nombre == "Fast Castle 27+2",
+              "sin partidas de Scouts todavía, el inicio sigue con la última guía usada")
     # Historial: todas las partidas por defecto, filtro por guía y una partida concreta.
     c = p.p_historial.contenido
     for r in H.historial_de_ejemplo(SC, 3).registros:

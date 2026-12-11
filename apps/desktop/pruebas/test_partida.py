@@ -19,6 +19,7 @@ from pathlib import Path
 OVERLAY = Path(__file__).resolve().parent.parent  # apps/desktop
 sys.path.insert(0, str(OVERLAY))
 
+import apoyo  # noqa: E402,F401 - primero: datos en una carpeta temporal
 import cabecera as CB  # noqa: E402
 import estadisticas as E  # noqa: E402
 import partida_en_curso as P  # noqa: E402

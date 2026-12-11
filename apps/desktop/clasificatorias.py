@@ -109,8 +109,11 @@ def leer(savegame: Path | None = None, archivo: Path | None = ARCHIVO, ahora=tim
         if reg:
             out.append(reg)
     presentes = {e.name for e in entradas}
-    if any(n not in presentes for n in vistas):
-        vistas = {n: v for n, v in vistas.items() if n in presentes}  # repeticiones borradas
+    # Repeticiones borradas, fuera; menos las que tienen resultado: puede ser otro perfil del
+    # juego (al volver al de antes hacen falta) y la API ya no da el de las antiguas.
+    quedan = {n: v for n, v in vistas.items() if n in presentes or (v and v.get("resultado"))}
+    if len(quedan) < len(vistas):
+        vistas = quedan
         cambios = True
     if cambios:
         _guardar(archivo, vistas)
@@ -325,6 +328,42 @@ def nombre_repeticion(registro: dict) -> str | None:
     """Nombre de la repetición sin «.aoe2record», tal como lo lista el juego."""
     nombre = registro.get("repeticion") or (registro["id"] if registro.get("tipo") == "ranked" else None)
     return nombre.removesuffix(".aoe2record") if nombre else None
+
+
+# --- Lo que muestra el Inicio del panel ------------------------------------------
+
+
+def clasificacion(registro: dict) -> str | None:
+    """La clasificación de la partida, con los nombres de estadisticas.LEADERBOARDS
+    ("rm_1v1", "rm_team"...). Cada una tiene su propio elo."""
+    clave = f"{registro.get('modo')}_{'1v1' if len(registro['jugadores']) == 2 else 'team'}"
+    return clave if clave in E.LEADERBOARDS else None
+
+
+def situacion(registros: list[dict], yo: int | None, ficha: E.Ficha | None, clave: str) -> dict | None:
+    """{"elo", "maximo", "rango", "victorias", "derrotas"} del jugador en una clasificación.
+    Lo que dice la API ahora (ficha) o, sin conexión o si la ficha es anterior a la última
+    partida, lo anotado en esa partida. Lo que no se sabe es None."""
+    r = ficha.ratings.get(E.LEADERBOARDS[clave]) if ficha else None
+    ultima = next((x for x in reversed(registros) if elo_de(x, yo)), None)
+    api = datos_api(ultima, yo) if ultima else None
+    if r and (not api or r.victorias + r.derrotas >= api["victorias"] + api["derrotas"]):
+        return {"elo": r.rating, "maximo": r.maximo, "rango": r.rango, "victorias": r.victorias, "derrotas": r.derrotas}
+    if ultima is None:
+        return None
+    elo = elo_de(ultima, yo)[1]
+    return {"elo": elo, "maximo": max(r.maximo, elo) if r and r.maximo else None, "rango": None,
+            "victorias": api["victorias"] if api else None, "derrotas": api["derrotas"] if api else None}
+
+
+def balance(registros: list[dict], nombre) -> list[tuple[str, int, int]]:
+    """(nombre, victorias, derrotas) de las partidas con resultado, agrupadas por
+    nombre(registro); primero lo más jugado."""
+    cuenta: dict[str, list[int]] = {}
+    for r in registros:
+        if r.get("resultado") in ("victoria", "derrota") and (n := nombre(r)):
+            cuenta.setdefault(n, [0, 0])[r["resultado"] == "derrota"] += 1
+    return sorted(((n, v, d) for n, (v, d) in cuenta.items()), key=lambda x: (-(x[1] + x[2]), -x[1], x[0]))
 
 
 _clics: dict[str, float | None] = {}  # repetición -> clic en Feudal del jugador (lo ya analizado)
